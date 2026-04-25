@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BirdHouse</string>
+    <string name="title_activity_main">BirdHouse</string>
+    <string name="package_name">com.birdhouse.app</string>
+    <string name="custom_url_scheme">com.birdhouse.app</string>
+</resources>
