@@ -3,9 +3,8 @@ export type RelayState = 'ON' | 'OFF';
 export type RelaySource = 'Auto' | 'Manual' | 'Manual Override';
 
 export interface SensorData {
-  sensor1: number;
-  sensor2: number;
-  average: number;
+  humidity: number;
+  temperature: number;
   timestamp: string;
 }
 
@@ -14,7 +13,8 @@ export interface SystemStatus {
   mqtt: 'connected' | 'disconnected' | 'connecting';
   lastMessage: string | null;
   mode: SystemMode;
-  relay: RelayState;
+  mist: RelayState;
+  fan: RelayState;
   relaySource: RelaySource;
 }
 
@@ -33,6 +33,6 @@ export interface MqttConfig {
 }
 
 export interface Thresholds {
-  min: number;
-  max: number;
+  humidity: number;
+  temperature: number;
 }

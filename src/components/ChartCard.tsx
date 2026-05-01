@@ -10,8 +10,8 @@ export function ChartCard() {
   const exportCSV = () => {
     if (chartData.length === 0) return;
     
-    const headers = ['Time', 'Sensor 1 (%)', 'Sensor 2 (%)', 'Average (%)'];
-    const rows = chartData.map(d => [d.time, d.sensor1, d.sensor2, d.average]);
+    const headers = ['Time', 'Humidity (%)', 'Temperature (°C)'];
+    const rows = chartData.map(d => [d.time, d.humidity, d.temperature]);
     
     const csvContent = [
       headers.join(','),
@@ -22,7 +22,7 @@ export function ChartCard() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `humidifier_data_${new Date().getTime()}.csv`);
+    link.setAttribute('download', `environment_data_${new Date().getTime()}.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
@@ -34,7 +34,7 @@ export function ChartCard() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="text-xl">Humidity Trends</CardTitle>
+            <CardTitle className="text-xl">Environment Trends</CardTitle>
             <CardDescription>Real-time data visualization (Last 20 readings)</CardDescription>
           </div>
           <div className="flex gap-2">
@@ -59,11 +59,21 @@ export function ChartCard() {
                 axisLine={false}
               />
               <YAxis 
+                yAxisId="left"
                 domain={[0, 100]} 
                 tick={{fontSize: 12}}
                 tickLine={false}
                 axisLine={false}
                 unit="%"
+              />
+              <YAxis 
+                yAxisId="right"
+                orientation="right"
+                domain={[0, 50]} 
+                tick={{fontSize: 12}}
+                tickLine={false}
+                axisLine={false}
+                unit="°C"
               />
               <Tooltip 
                 contentStyle={{ 
@@ -74,27 +84,20 @@ export function ChartCard() {
               />
               <Legend verticalAlign="top" height={36}/>
               <Line 
+                yAxisId="left"
                 type="monotone" 
-                dataKey="sensor1" 
-                name="Sensor 1" 
+                dataKey="humidity" 
+                name="Humidity" 
                 stroke="#3b82f6" 
-                strokeWidth={2} 
+                strokeWidth={3} 
                 dot={false}
-                activeDot={{ r: 4 }}
+                activeDot={{ r: 6 }}
               />
               <Line 
+                yAxisId="right"
                 type="monotone" 
-                dataKey="sensor2" 
-                name="Sensor 2" 
-                stroke="#10b981" 
-                strokeWidth={2} 
-                dot={false}
-                activeDot={{ r: 4 }}
-              />
-              <Line 
-                type="monotone" 
-                dataKey="average" 
-                name="Average" 
+                dataKey="temperature" 
+                name="Temperature" 
                 stroke="#f59e0b" 
                 strokeWidth={3} 
                 dot={false}

@@ -1,4 +1,4 @@
-# 🏠 BirdHouse: Smart Humidifier Control System
+# 🏠 AquaSmart ESP32: Smart Humidifier Control System
 
 A high-performance, real-time dashboard and ESP32-based hardware system for automated and manual humidity control. Built with React, Vite, shadcn/ui, and MQTT.
 
@@ -6,13 +6,14 @@ A high-performance, real-time dashboard and ESP32-based hardware system for auto
 
 ## 🌟 Features
 
-- **Real-time Monitoring**: Live humidity data from multiple sensors.
-- **Dual Mode Control**:
+- **Real-time Monitoring**: Live humidity and temperature data.
+- **Dual Device Control**: Separate control for Mist Maker and Fan.
+- **Dual Mode Operation**:
   - **Auto Mode**: Self-regulating based on humidity thresholds (40% - 60%).
-  - **Manual Mode**: Direct control over the humidifier relay.
-- **Multi-Platform**: Cross-platform support via Capacitor (Android/iOS) and Web.
+  - **Manual Mode**: Direct control over the mist and fan.
+- **Progressive Web App (PWA)**: Installable on Android, iOS, and Desktop for a native app experience.
 - **Visual Status Indicators**: LED feedback and real-time dashboard status.
-- **Interactive UI**: Beautifully designed dashboard with gauges and activity logs.
+- **Interactive UI**: Beautifully designed dashboard with gauges, charts, and activity logs.
 
 ---
 
@@ -22,41 +23,30 @@ A high-performance, real-time dashboard and ESP32-based hardware system for auto
 | # | Component | Quantity | Specification | Notes |
 |---|-----------|----------|---------------|-------|
 | 1 | ESP32 Development Board | 1 | ESP32 DEVKIT V1 - DOIT | Main Controller |
-| 2 | Humidity Sensor | 2 | DHT22 (AM2302) | High accuracy (±2%) |
+| 2 | Humidity & Temp Sensor | 1 | DHT22 (AM2302) | High accuracy |
 | 3 | Humidifier Kit | 1 | Type-C USB Mini Kit | Mist maker + driver |
-| 4 | 1-Channel Relay Module | 1 | 5V, Optocoupler Isolated | Controls Humidifier Power |
-
-### Indicators & Audio
-| # | Component | Quantity | Specification | Notes |
-|---|-----------|----------|---------------|-------|
-| 5 | LED - Green | 1 | 5mm, Bright Green | Status/Mode Indicator |
-| 6 | LED - Red | 1 | 5mm, Bright Red | WiFi/Error Indicator |
-| 7 | Resistor | 2 | 220Ω - 330Ω | For LED Protection |
-| 8 | Buzzer | 1 | 5V Active | Audio Alerts |
-
-### Power & Wiring
-- **Power Adapter**: 5V DC, 2A (USB wall charger).
-- **Wiring**: Breadboard (400/800 pts) + Jumper wires (M-F & F-F).
+| 4 | Fan | 1 | 5V DC Fan | Ventilation |
+| 5 | Relay Module | 2 | 5V, Optocoupler Isolated | Controls Mist and Fan |
 
 ---
 
 ## 📡 MQTT Communication API
 
-### Publishing (Commands)
+### Publishing (ESP32 → Broker)
+| Data | Topic | Format | Example |
+|------|-------|--------|---------|
+| Humidity | `home/humidifier/sensor` | `"XX.X"` | `"45.2"` |
+| Temperature | `home/humidifier/temperature` | `"XX.X"` | `"25.5"` |
+| Mist Status | `home/humidifier/mist` | `"ON" / "OFF"` | `"ON"` |
+| Fan Status | `home/humidifier/fan` | `"ON" / "OFF"` | `"OFF"` |
+| Mode | `home/humidifier/mode` | `"auto" / "manual"` | `"auto"` |
+
+### Subscribing (Broker → ESP32)
 | Action | Topic | Message |
 |--------|-------|---------|
-| Switch to **AUTO** Mode | `home/humidifier/mode` | `auto` |
-| Switch to **MANUAL** Mode | `home/humidifier/mode` | `manual` |
-| Turn Relay **ON** (Manual) | `home/humidifier/command` | `ON` |
-| Turn Relay **OFF** (Manual) | `home/humidifier/command` | `OFF` |
-
-### Subscribing (Display Data)
-| Data | Topic | Description |
-|------|-------|-------------|
-| Sensor 1 | `home/humidifier/sensor1` | Humidity value from sensor 1 |
-| Sensor 2 | `home/humidifier/sensor2` | Humidity value from sensor 2 |
-| Relay Status | `home/humidifier/relay` | `ON` or `OFF` |
-| Current Mode | `home/humidifier/mode` | `auto` or `manual` |
+| Change Mode | `home/humidifier/mode` | `auto` / `manual` |
+| Control Mist | `home/humidifier/mist` | `ON` / `OFF` |
+| Control Fan | `home/humidifier/fan` | `ON` / `OFF` |
 
 ---
 
@@ -68,14 +58,8 @@ A high-performance, real-time dashboard and ESP32-based hardware system for auto
 - **Green LED Solid**: Connected, System in **Manual Mode**.
 
 ### Auto Mode
-- **Logic**: Average humidity of sensors is used.
-- **Relay ON**: If Humidity < 40%.
-- **Relay OFF**: If Humidity > 60%.
-- **Feedback**: Green LED blinks slowly.
-
-### Manual Mode
-- **Logic**: Direct control via Dashboard buttons.
-- **Feedback**: Green LED stays ON constantly.
+- **Relay ON**: If Humidity < Min Threshold (Default 40%).
+- **Relay OFF**: If Humidity > Max Threshold (Default 60%).
 
 ---
 
@@ -83,8 +67,6 @@ A high-performance, real-time dashboard and ESP32-based hardware system for auto
 
 ### Prerequisites
 - [Node.js](https://nodejs.org/) (Latest LTS)
-- [Android Studio](https://developer.android.com/studio) (for Android build)
-- [Xcode](https://developer.apple.com/xcode/) (for iOS build - macOS only)
 
 ### Installation
 1. Clone the repository:
@@ -103,17 +85,11 @@ A high-performance, real-time dashboard and ESP32-based hardware system for auto
 npm run dev
 ```
 
-### Mobile Build
+### Build PWA
 ```bash
-# Sync Capacitor
-npm run mobile:sync
-
-# Open in Android Studio
-npm run mobile:android
-
-# Open in Xcode
-npm run mobile:ios
+npm run build
 ```
+The build artifacts will be in the `dist` folder, ready to be served as a PWA.
 
 ---
 
@@ -123,7 +99,7 @@ npm run mobile:ios
 - **Icons**: HugeIcons, Lucide
 - **Charts**: Recharts
 - **Communication**: MQTT.js
-- **Mobile**: Capacitor
+- **PWA**: vite-plugin-pwa
 - **Backend**: Supabase (Auth/Database)
 
 ---

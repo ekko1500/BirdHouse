@@ -1,221 +1,441 @@
-import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
-import mqtt from 'mqtt';
-import type { SystemStatus, SensorData, LogEntry, MqttConfig, Thresholds, SystemMode, RelayState } from '../types';
-import { toast } from 'sonner';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+} from "react"
+import mqtt from "mqtt"
+import type {
+  SystemStatus,
+  SensorData,
+  LogEntry,
+  MqttConfig,
+  Thresholds,
+  SystemMode,
+  RelayState,
+} from "../types"
+import { toast } from "sonner"
+import { supabase } from "./supabase"
 
 interface MqttContextType {
-  status: SystemStatus;
-  sensors: SensorData;
-  logs: LogEntry[];
-  thresholds: Thresholds;
-  chartData: (SensorData & { time: string })[];
-  config: MqttConfig;
-  updateConfig: (config: MqttConfig) => void;
-  updateThresholds: (thresholds: Thresholds) => void;
-  toggleMode: () => void;
-  toggleRelay: (state: RelayState) => void;
-  clearLogs: () => void;
-  clearChart: () => void;
-  connect: () => void;
-  disconnect: () => void;
+  status: SystemStatus
+  sensors: SensorData
+  logs: LogEntry[]
+  thresholds: Thresholds
+  chartData: (SensorData & { time: string })[]
+  config: MqttConfig
+  updateConfig: (config: MqttConfig) => void
+  updateThresholds: (thresholds: Thresholds) => void
+  saveThresholds: (thresholds: Thresholds) => Promise<void>
+  toggleMode: () => void
+  toggleMist: (state: RelayState) => void
+  toggleFan: (state: RelayState) => void
+  clearLogs: () => void
+  clearChart: () => void
+  connect: () => void
+  disconnect: () => void
 }
 
-const MqttContext = createContext<MqttContextType | null>(null);
+const MqttContext = createContext<MqttContextType | null>(null)
 
 const TOPICS = {
-  SENSOR1: 'home/humidifier/sensor1',
-  SENSOR2: 'home/humidifier/sensor2',
-  RELAY: 'home/humidifier/relay',
-  MODE: 'home/humidifier/mode',
-  COMMAND: 'home/humidifier/command',
-};
+  HUMIDITY: "home/humidifier/humidity",
+  TEMPERATURE: "home/humidifier/temperature",
+  MIST: "home/humidifier/mist",
+  FAN: "home/humidifier/fan",
+  MODE: "home/humidifier/mode",
+  SENSOR_DATA: "home/humidifier/sensor_data",
+  COMMAND: "home/humidifier/command",
+  FAN_COMMAND: "home/humidifier/fan/command",
+  THRESHOLDS: "home/humidifier/thresholds",
+}
+
+// Supabase Tables
+const THRESHOLD_TABLE = "bird_house"
+const SENSOR_TABLE = "sensor_readings"
 
 export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   const [config, setConfig] = useState<MqttConfig>({
-    broker: 'broker.emqx.io',
+    broker: "broker.emqx.io",
     port: 8083, // WebSockets port for EMQX
     clientId: `webclient_${Math.random().toString(16).slice(2, 10)}`,
-  });
+  })
 
-  const [thresholds, setThresholds] = useState<Thresholds>({ min: 40, max: 60 });
-  const [client, setClient] = useState<mqtt.MqttClient | null>(null);
+  const [thresholds, setThresholds] = useState<Thresholds>({
+    humidity: 60,
+    temperature: 30,
+  })
+  const [client, setClient] = useState<mqtt.MqttClient | null>(null)
+  const clientRef = useRef<mqtt.MqttClient | null>(null)
   const [status, setStatus] = useState<SystemStatus>({
-    wifi: 'connected', // Mocking ESP32 wifi as connected initially
-    mqtt: 'disconnected',
+    wifi: "disconnected",
+    mqtt: "disconnected",
     lastMessage: null,
-    mode: 'auto',
-    relay: 'OFF',
-    relaySource: 'Auto',
-  });
+    mode: "auto",
+    mist: "OFF",
+    fan: "OFF",
+    relaySource: "Auto",
+  })
 
   const [sensors, setSensors] = useState<SensorData>({
-    sensor1: 0,
-    sensor2: 0,
-    average: 0,
-    timestamp: new Date().toLocaleTimeString(),
-  });
+    humidity: -1,
+    temperature: -1,
+    timestamp: "Waiting...",
+  })
 
-  const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [chartData, setChartData] = useState<(SensorData & { time: string })[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>([])
+  const [chartData, setChartData] = useState<(SensorData & { time: string })[]>(
+    []
+  )
 
-  const addLog = useCallback((type: LogEntry['type'], message: string, severity: LogEntry['severity'] = 'info') => {
-    const newLog: LogEntry = {
-      id: Math.random().toString(36).substr(2, 9),
-      type,
-      message,
-      timestamp: new Date().toLocaleTimeString(),
-      severity,
-    };
-    setLogs((prev) => [newLog, ...prev].slice(0, 50));
-  }, []);
+  const fetchThresholds = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from(THRESHOLD_TABLE)
+        .select("threhold_for_temperature, threhold_for_humidity")
+        .limit(1)
+        .single()
+
+      if (error) throw error
+      if (data) {
+        setThresholds({
+          humidity: data.threhold_for_humidity,
+          temperature: data.threhold_for_temperature,
+        })
+      }
+    } catch (err) {
+      console.error("Error fetching thresholds:", err)
+    }
+  }, [])
+
+  const fetchHistoricalData = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from(SENSOR_TABLE)
+        .select("humidity, temperature, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20)
+
+      if (error) throw error
+      if (data) {
+        const formattedData = data.reverse().map((row: any) => ({
+          humidity: row.humidity,
+          temperature: row.temperature,
+          timestamp: new Date(row.created_at).toLocaleTimeString(),
+          time: new Date(row.created_at).toLocaleTimeString(),
+        }))
+        setChartData(formattedData)
+      }
+    } catch (err) {
+      console.error("Error fetching historical data:", err)
+    }
+  }, [])
+
+  const saveThresholds = useCallback(async (newThresholds: Thresholds) => {
+    try {
+      const { error } = await supabase.from(THRESHOLD_TABLE).upsert({
+        id: 1,
+        threhold_for_temperature: newThresholds.temperature,
+        threhold_for_humidity: newThresholds.humidity,
+      })
+
+      if (error) throw error
+      setThresholds(newThresholds)
+      
+      // Publish to ESP32 so it updates immediately
+      if (clientRef.current) {
+        clientRef.current.publish(TOPICS.THRESHOLDS, JSON.stringify({
+          humidity_threshold: newThresholds.humidity,
+          temperature_threshold: newThresholds.temperature
+        }))
+      }
+
+      toast.success("Thresholds saved to Cloud")
+    } catch (err) {
+      console.error("Error saving thresholds:", err)
+      toast.error("Failed to save thresholds to Cloud")
+    }
+  }, [])
+
+  const addLog = useCallback(
+    (
+      type: LogEntry["type"],
+      message: string,
+      severity: LogEntry["severity"] = "info"
+    ) => {
+      const newLog: LogEntry = {
+        id: Math.random().toString(36).substr(2, 9),
+        type,
+        message,
+        timestamp: new Date().toLocaleTimeString(),
+        severity,
+      }
+      setLogs((prev) => [newLog, ...prev].slice(0, 50))
+    },
+    []
+  )
 
   const connect = useCallback(() => {
-    if (client) client.end();
+    if (clientRef.current) {
+      clientRef.current.end(true)
+    }
 
-    const url = `ws://${config.broker}:${config.port}/mqtt`;
-    setStatus((prev) => ({ ...prev, mqtt: 'connecting' }));
-    
+    const url = `ws://${config.broker}:${config.port}/mqtt`
+    setStatus((prev) => ({ ...prev, mqtt: "connecting" }))
+
     const mqttClient = mqtt.connect(url, {
       clientId: config.clientId,
       clean: true,
       reconnectPeriod: 5000,
-    });
+    })
 
-    mqttClient.on('connect', () => {
-      setStatus((prev) => ({ ...prev, mqtt: 'connected' }));
-      toast.success('Connected to MQTT Broker');
-      addLog('connection', `Connected to ${config.broker}`);
-      
+    mqttClient.on("connect", () => {
+      setStatus((prev) => ({ ...prev, mqtt: "connected" }))
+      toast.success("Connected to MQTT Broker")
+      addLog("connection", `Connected to ${config.broker}`)
+
       mqttClient.subscribe([
-        TOPICS.SENSOR1,
-        TOPICS.SENSOR2,
-        TOPICS.RELAY,
+        TOPICS.HUMIDITY,
+        TOPICS.TEMPERATURE,
+        TOPICS.MIST,
+        TOPICS.FAN,
         TOPICS.MODE,
-      ]);
-    });
+        TOPICS.SENSOR_DATA,
+        TOPICS.THRESHOLDS,
+      ])
+    })
 
-    mqttClient.on('error', (err) => {
-      console.error('MQTT Error:', err);
-      toast.error('MQTT Connection Error');
-      setStatus((prev) => ({ ...prev, mqtt: 'disconnected' }));
-    });
+    mqttClient.on("error", (err) => {
+      console.error("MQTT Error:", err)
+      setStatus((prev) => ({ ...prev, mqtt: "disconnected" }))
+    })
 
-    mqttClient.on('message', (topic, payload) => {
-      const msg = payload.toString();
-      setStatus((prev) => ({ ...prev, lastMessage: new Date().toLocaleTimeString() }));
+    const esp32TimeoutRef = { current: null as NodeJS.Timeout | null }
 
-      if (topic === TOPICS.SENSOR1) {
-        const val = parseFloat(msg);
-        setSensors((prev) => {
-          const avg = (val + prev.sensor2) / 2;
-          return { ...prev, sensor1: val, average: avg, timestamp: new Date().toLocaleTimeString() };
-        });
-      } else if (topic === TOPICS.SENSOR2) {
-        const val = parseFloat(msg);
-        setSensors((prev) => {
-          const avg = (prev.sensor1 + val) / 2;
-          return { ...prev, sensor2: val, average: avg, timestamp: new Date().toLocaleTimeString() };
-        });
-      } else if (topic === TOPICS.RELAY) {
-        const relayState = msg as RelayState;
-        setStatus((prev) => ({ ...prev, relay: relayState }));
-        addLog('relay', `Relay state updated: ${relayState}`);
-      } else if (topic === TOPICS.MODE) {
-        const mode = msg as SystemMode;
-        setStatus((prev) => ({ ...prev, mode }));
-        addLog('mode', `System mode updated: ${mode}`);
+    mqttClient.on("message", (topic, payload) => {
+      const msg = payload.toString().trim()
+      console.log(payload.toString())
+
+      // Update global status state on any message
+      setStatus((prev) => ({
+        ...prev,
+        lastMessage: new Date().toLocaleTimeString(),
+        wifi: "connected",
+      }))
+
+      if (esp32TimeoutRef.current) clearTimeout(esp32TimeoutRef.current)
+      esp32TimeoutRef.current = setTimeout(
+        () => {
+          setStatus((prev) => ({ ...prev, wifi: "disconnected" }))
+          setSensors((prev) => ({
+            ...prev,
+            timestamp: "Connection lost",
+          }))
+        },
+        6 * 60 * 1000
+      )
+
+      // Try JSON first
+      if (msg.startsWith("{")) {
+        try {
+          const data = JSON.parse(msg)
+
+          setSensors((prev) => {
+            const newHumidity =
+              data.humidity !== undefined
+                ? Number(data.humidity)
+                : prev.humidity
+            const newTemperature =
+              data.temperature !== undefined
+                ? Number(data.temperature)
+                : prev.temperature
+            return {
+              ...prev,
+              humidity: isNaN(newHumidity) ? prev.humidity : newHumidity,
+              temperature: isNaN(newTemperature)
+                ? prev.temperature
+                : newTemperature,
+              timestamp: new Date().toLocaleTimeString(),
+            }
+          })
+
+          if (data.mist_state)
+            setStatus((prev) => ({ ...prev, mist: data.mist_state }))
+          if (data.fan_state)
+            setStatus((prev) => ({ ...prev, fan: data.fan_state }))
+          if (data.mode) setStatus((prev) => ({ ...prev, mode: data.mode }))
+
+          if (
+            data.humidity_threshold !== undefined &&
+            data.temperature_threshold !== undefined
+          ) {
+            setThresholds({
+              humidity: Number(data.humidity_threshold),
+              temperature: Number(data.temperature_threshold),
+            })
+          }
+          return // Exit if JSON was processed
+        } catch (e) {
+          console.error("JSON parse error", e)
+        }
       }
-    });
 
-    setClient(mqttClient);
-  }, [config, addLog, client]);
+      // Fallback to topic-based parsing
+      if (topic === TOPICS.HUMIDITY) {
+        const val = parseFloat(msg)
+        if (!isNaN(val)) {
+          setSensors((prev) => ({
+            ...prev,
+            humidity: val,
+            timestamp: new Date().toLocaleTimeString(),
+          }))
+        }
+      } else if (topic === TOPICS.TEMPERATURE) {
+        const val = parseFloat(msg)
+        if (!isNaN(val)) {
+          setSensors((prev) => ({
+            ...prev,
+            temperature: val,
+            timestamp: new Date().toLocaleTimeString(),
+          }))
+        }
+      } else if (topic === TOPICS.MIST) {
+        setStatus((prev) => ({ ...prev, mist: msg as RelayState }))
+      } else if (topic === TOPICS.FAN) {
+        setStatus((prev) => ({ ...prev, fan: msg as RelayState }))
+      } else if (topic === TOPICS.MODE) {
+        setStatus((prev) => ({ ...prev, mode: msg as SystemMode }))
+      }
+    })
 
-  const toggleRelay = useCallback((state: RelayState) => {
-    if (client) {
-      // In manual mode we use COMMAND topic usually, or publish to RELAY topic if ESP32 listens there
-      const topic = status.mode === 'manual' ? TOPICS.COMMAND : TOPICS.RELAY;
-      client.publish(topic, state);
-      addLog('command', `Sent relay command: ${state} (${status.mode} mode)`);
-    }
-  }, [client, status.mode, addLog]);
+    clientRef.current = mqttClient
+    setClient(mqttClient)
+  }, [config, addLog])
+
+  const toggleMist = useCallback(
+    (state: RelayState) => {
+      if (clientRef.current) {
+        clientRef.current.publish(TOPICS.COMMAND, state)
+      }
+      if (status.mode === "manual") {
+        setStatus((prev) => ({ ...prev, mist: state }))
+      }
+    },
+    [clientRef, status.mode]
+  )
+
+  const toggleFan = useCallback(
+    (state: RelayState) => {
+      if (clientRef.current) {
+        clientRef.current.publish(TOPICS.FAN_COMMAND, state)
+      }
+      if (status.mode === "manual") {
+        setStatus((prev) => ({ ...prev, fan: state }))
+      }
+    },
+    [clientRef, status.mode]
+  )
 
   const toggleMode = useCallback(() => {
-    const newMode = status.mode === 'auto' ? 'manual' : 'auto';
+    const newMode = status.mode === "auto" ? "manual" : "auto"
     if (client) {
-      client.publish(TOPICS.MODE, newMode);
-      addLog('command', `Sent command: mode -> ${newMode}`);
+      client.publish(TOPICS.MODE, newMode)
     }
-  }, [client, status.mode, addLog]);
+  }, [client, status.mode])
 
   const disconnect = useCallback(() => {
-    if (client) {
-      client.end();
-      setClient(null);
-      setStatus((prev) => ({ ...prev, mqtt: 'disconnected' }));
-      addLog('connection', 'Disconnected from MQTT Broker');
+    if (clientRef.current) {
+      clientRef.current.end(true)
+      clientRef.current = null
+      setClient(null)
+      setStatus((prev) => ({ ...prev, mqtt: "disconnected" }))
     }
-  }, [client, addLog]);
-
-  const lowHumidityTimerRef = useRef<NodeJS.Timeout | null>(null);
+  }, [])
 
   useEffect(() => {
-    if (sensors.average > 0) {
-      const time = new Date().toLocaleTimeString();
-      setChartData((prev) => [...prev, { ...sensors, time }].slice(-20));
-      
-      // Auto-mode logic
-      if (status.mode === 'auto') {
-        if (sensors.average < thresholds.min && status.relay === 'OFF') {
-          toggleRelay('ON');
-          addLog('sensor', `Low humidity detected (${sensors.average.toFixed(1)}%). Auto-mode: Turning relay ON.`, 'alert');
-        } else if (sensors.average > thresholds.max && status.relay === 'ON') {
-          toggleRelay('OFF');
-          addLog('sensor', `High humidity reached (${sensors.average.toFixed(1)}%). Auto-mode: Turning relay OFF.`, 'warning');
-        }
-      }
+    if (sensors.humidity > 0) {
+      const time = new Date().toLocaleTimeString()
+      setChartData((prev) => [...prev, { ...sensors, time }].slice(-20))
 
-      // Persistence alert (low humidity > 5 mins)
-      if (sensors.average < thresholds.min) {
-        if (!lowHumidityTimerRef.current) {
-          lowHumidityTimerRef.current = setTimeout(() => {
-            toast.error('Alert: Humidity has been low for more than 5 minutes!', {
-              description: `Current average: ${sensors.average.toFixed(1)}%`,
-              duration: 10000,
-            });
-            addLog('sensor', 'CRITICAL: Humidity stayed low for > 5 minutes!', 'alert');
-          }, 300000); // 5 minutes
-        }
-      } else {
-        if (lowHumidityTimerRef.current) {
-          clearTimeout(lowHumidityTimerRef.current);
-          lowHumidityTimerRef.current = null;
+      if (status.mode === "auto") {
+        if (sensors.humidity < thresholds.humidity && status.mist === "OFF") {
+          toggleMist("ON")
+          addLog(
+            "sensor",
+            `Low humidity detected (${sensors.humidity.toFixed(1)}%). Auto-mode: Turning mist ON.`,
+            "alert"
+          )
+        } else if (
+          sensors.humidity >= thresholds.humidity &&
+          status.mist === "ON"
+        ) {
+          toggleMist("OFF")
+          addLog(
+            "sensor",
+            `Target humidity reached (${sensors.humidity.toFixed(1)}%). Auto-mode: Turning mist OFF.`,
+            "warning"
+          )
         }
       }
     }
-    
-    return () => {
-      if (lowHumidityTimerRef.current) clearTimeout(lowHumidityTimerRef.current);
-    };
-  }, [sensors, status.mode, status.relay, thresholds, addLog, toggleRelay]);
+  }, [
+    sensors,
+    status.mode,
+    status.mist,
+    thresholds.humidity,
+    addLog,
+    toggleMist,
+  ])
 
-  const updateConfig = (newConfig: MqttConfig) => setConfig(newConfig);
-  const updateThresholds = (newThresholds: Thresholds) => setThresholds(newThresholds);
-  const clearLogs = () => setLogs([]);
-  const clearChart = () => setChartData([]);
+  useEffect(() => {
+    fetchThresholds()
+    fetchHistoricalData()
+    connect()
+    return () => {
+      if (clientRef.current) {
+        clientRef.current.end(true)
+        clientRef.current = null
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const updateConfig = (newConfig: MqttConfig) => setConfig(newConfig)
+  const updateThresholds = (newThresholds: Thresholds) =>
+    setThresholds(newThresholds)
+  const clearLogs = () => setLogs([])
+  const clearChart = () => setChartData([])
 
   return (
-    <MqttContext.Provider value={{
-      status, sensors, logs, thresholds, chartData, config,
-      updateConfig, updateThresholds, toggleMode, toggleRelay,
-      clearLogs, clearChart, connect, disconnect
-    }}>
+    <MqttContext.Provider
+      value={{
+        status,
+        sensors,
+        logs,
+        thresholds,
+        chartData,
+        config,
+        updateConfig,
+        updateThresholds,
+        saveThresholds,
+        toggleMode,
+        toggleMist,
+        toggleFan,
+        clearLogs,
+        clearChart,
+        connect,
+        disconnect,
+      }}
+    >
       {children}
     </MqttContext.Provider>
-  );
-};
+  )
+}
 
 export const useMqtt = () => {
-  const context = useContext(MqttContext);
-  if (!context) throw new Error('useMqtt must be used within MqttProvider');
-  return context;
-};
+  const context = useContext(MqttContext)
+  if (!context) throw new Error("useMqtt must be used within MqttProvider")
+  return context
+}

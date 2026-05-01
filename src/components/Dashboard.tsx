@@ -16,10 +16,12 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "./ui/avatar"
+import { useMqtt } from "../lib/mqtt"
 
 export function Dashboard() {
   const { theme, setTheme } = useTheme()
   const { user, signOut } = useAuth()
+  const { status } = useMqtt()
 
   const userInitials = user?.email?.substring(0, 2).toUpperCase() || "US"
 
@@ -105,10 +107,14 @@ export function Dashboard() {
           <p className="text-sm text-muted-foreground">
             Built for Smart Home Automation • ESP32 + DHT22 + MQTT
           </p>
-          <div className="flex items-center gap-4 text-sm font-medium">
-            <span className="flex items-center gap-1">
-              <div className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
-              System Online
+          <div className="flex items-center gap-6 text-sm font-medium">
+            <span className="flex items-center gap-2">
+              <div className={`h-2 w-2 rounded-full ${status.mqtt === 'connected' ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
+              MQTT {status.mqtt === 'connected' ? 'Connected' : 'Disconnected'}
+            </span>
+            <span className="flex items-center gap-2">
+              <div className={`h-2 w-2 rounded-full ${status.wifi === 'connected' ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
+              ESP32 {status.wifi === 'connected' ? 'Connected' : 'Disconnected'}
             </span>
           </div>
         </div>
