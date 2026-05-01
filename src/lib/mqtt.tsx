@@ -59,7 +59,7 @@ const SENSOR_TABLE = "sensor_readings"
 export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   const [config, setConfig] = useState<MqttConfig>({
     broker: "broker.emqx.io",
-    port: 8083, // WebSockets port for EMQX
+    port: window.location.protocol === 'https:' ? 8084 : 8083, // Secure WSS port for HTTPS
     clientId: `webclient_${Math.random().toString(16).slice(2, 10)}`,
   })
 
@@ -182,7 +182,8 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       clientRef.current.end(true)
     }
 
-    const url = `ws://${config.broker}:${config.port}/mqtt`
+    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+    const url = `${protocol}://${config.broker}:${config.port}/mqtt`
     setStatus((prev) => ({ ...prev, mqtt: "connecting" }))
 
     const mqttClient = mqtt.connect(url, {
