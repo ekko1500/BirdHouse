@@ -69,6 +69,11 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   })
   const [client, setClient] = useState<mqtt.MqttClient | null>(null)
   const clientRef = useRef<mqtt.MqttClient | null>(null)
+  const thresholdsRef = useRef(thresholds)
+
+  useEffect(() => {
+    thresholdsRef.current = thresholds
+  }, [thresholds])
   const [status, setStatus] = useState<SystemStatus>({
     wifi: "disconnected",
     mqtt: "disconnected",
@@ -82,6 +87,12 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   const [sensors, setSensors] = useState<SensorData>({
     humidity: -1,
     temperature: -1,
+    dht1_temp: -1,
+    dht1_hum: -1,
+    dht2_temp: -1,
+    dht2_hum: -1,
+    threshold: 30,
+    contactor: "OFF",
     timestamp: "Waiting...",
   })
 
@@ -89,6 +100,16 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   const [chartData, setChartData] = useState<(SensorData & { time: string })[]>(
     []
   )
+
+  const publishThresholdsToEsp32 = useCallback((value: Thresholds) => {
+    const mqttClient = clientRef.current
+    if (mqttClient && mqttClient.connected) {
+      mqttClient.publish(
+        TOPICS.THRESHOLDS,
+        JSON.stringify({ temperature: value.temperature })
+      )
+    }
+  }, [])
 
   const fetchThresholds = useCallback(async () => {
     try {
@@ -100,15 +121,18 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (error) throw error
       if (data) {
-        setThresholds({
+        const nextThresholds = {
           humidity: data.threhold_for_humidity,
           temperature: data.threhold_for_temperature,
-        })
+        }
+        thresholdsRef.current = nextThresholds
+        setThresholds(nextThresholds)
+        publishThresholdsToEsp32(nextThresholds)
       }
     } catch (err) {
       console.error("Error fetching thresholds:", err)
     }
-  }, [])
+  }, [publishThresholdsToEsp32])
 
   const fetchHistoricalData = useCallback(async () => {
     try {
@@ -142,13 +166,13 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       })
 
       if (error) throw error
+      thresholdsRef.current = newThresholds
       setThresholds(newThresholds)
       
       // Publish to ESP32 so it updates immediately
       if (clientRef.current) {
         clientRef.current.publish(TOPICS.THRESHOLDS, JSON.stringify({
-          humidity_threshold: newThresholds.humidity,
-          temperature_threshold: newThresholds.temperature
+          temperature: newThresholds.temperature
         }))
       }
 
@@ -206,6 +230,12 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         TOPICS.SENSOR_DATA,
         TOPICS.THRESHOLDS,
       ])
+
+      const currentThresholds = thresholdsRef.current
+      mqttClient.publish(
+        TOPICS.THRESHOLDS,
+        JSON.stringify({ temperature: currentThresholds.temperature })
+      )
     })
 
     mqttClient.on("error", (err) => {
@@ -238,6 +268,31 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         6 * 60 * 1000
       )
 
+      if (topic === TOPICS.THRESHOLDS) {
+        try {
+          const data = JSON.parse(msg)
+          const thresholdValue = data.temperature ?? data.temperature_threshold ?? data.temp
+          if (thresholdValue !== undefined && !isNaN(Number(thresholdValue))) {
+            const next = {
+              ...thresholdsRef.current,
+              temperature: Number(thresholdValue),
+            }
+            thresholdsRef.current = next
+            setThresholds(next)
+          }
+        } catch (e) {
+          console.error("Threshold JSON parse error", e)
+        }
+        return
+      }
+
+      if (topic === TOPICS.MODE) {
+        if (msg === "auto" || msg === "manual") {
+          setStatus((prev) => ({ ...prev, mode: msg as SystemMode }))
+        }
+        return
+      }
+
       // Try JSON first
       if (msg.startsWith("{")) {
         try {
@@ -258,26 +313,51 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
               temperature: isNaN(newTemperature)
                 ? prev.temperature
                 : newTemperature,
+              dht1_temp:
+                data.dht1_temp !== undefined
+                  ? Number(data.dht1_temp)
+                  : prev.dht1_temp,
+              dht1_hum:
+                data.dht1_hum !== undefined
+                  ? Number(data.dht1_hum)
+                  : prev.dht1_hum,
+              dht2_temp:
+                data.dht2_temp !== undefined
+                  ? Number(data.dht2_temp)
+                  : prev.dht2_temp,
+              dht2_hum:
+                data.dht2_hum !== undefined
+                  ? Number(data.dht2_hum)
+                  : prev.dht2_hum,
+              threshold:
+                data.threshold !== undefined
+                  ? Number(data.threshold)
+                  : prev.threshold,
+              contactor: data.contactor ?? prev.contactor,
               timestamp: new Date().toLocaleTimeString(),
             }
           })
 
-          if (data.mist_state)
-            setStatus((prev) => ({ ...prev, mist: data.mist_state }))
-          if (data.fan_state)
-            setStatus((prev) => ({ ...prev, fan: data.fan_state }))
+          const mistValue = data.mist_state ?? data.mist
+          if (mistValue) {
+            setStatus((prev) => ({ ...prev, mist: mistValue }))
+          }
+          const fanValue = data.fan_state ?? data.fan
+          if (fanValue) {
+            setStatus((prev) => ({ ...prev, fan: fanValue }))
+          }
           if (data.mode) setStatus((prev) => ({ ...prev, mode: data.mode }))
 
-          if (
-            data.humidity_threshold !== undefined &&
-            data.temperature_threshold !== undefined
-          ) {
-            setThresholds({
-              humidity: Number(data.humidity_threshold),
-              temperature: Number(data.temperature_threshold),
-            })
+          const thresholdValue = data.temperature_threshold ?? data.threshold
+          if (thresholdValue !== undefined && !isNaN(Number(thresholdValue))) {
+            const next = {
+              ...thresholdsRef.current,
+              temperature: Number(thresholdValue),
+            }
+            thresholdsRef.current = next
+            setThresholds(next)
           }
-          return // Exit if JSON was processed
+          return
         } catch (e) {
           console.error("JSON parse error", e)
         }
@@ -320,11 +400,9 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       if (clientRef.current) {
         clientRef.current.publish(TOPICS.COMMAND, state)
       }
-      if (status.mode === "manual") {
-        setStatus((prev) => ({ ...prev, mist: state }))
-      }
+      setStatus((prev) => ({ ...prev, mist: state }))
     },
-    [clientRef, status.mode]
+    [clientRef]
   )
 
   const toggleFan = useCallback(
@@ -332,17 +410,15 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       if (clientRef.current) {
         clientRef.current.publish(TOPICS.FAN_COMMAND, state)
       }
-      if (status.mode === "manual") {
-        setStatus((prev) => ({ ...prev, fan: state }))
-      }
+      setStatus((prev) => ({ ...prev, fan: state }))
     },
-    [clientRef, status.mode]
+    [clientRef]
   )
 
   const toggleMode = useCallback(() => {
     const newMode = status.mode === "auto" ? "manual" : "auto"
     if (client) {
-      client.publish(TOPICS.MODE, newMode)
+      client.publish(TOPICS.COMMAND, newMode)
     }
   }, [client, status.mode])
 
@@ -359,36 +435,8 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
     if (sensors.humidity > 0) {
       const time = new Date().toLocaleTimeString()
       setChartData((prev) => [...prev, { ...sensors, time }].slice(-20))
-
-      if (status.mode === "auto") {
-        if (sensors.humidity < thresholds.humidity && status.mist === "OFF") {
-          toggleMist("ON")
-          addLog(
-            "sensor",
-            `Low humidity detected (${sensors.humidity.toFixed(1)}%). Auto-mode: Turning mist ON.`,
-            "alert"
-          )
-        } else if (
-          sensors.humidity >= thresholds.humidity &&
-          status.mist === "ON"
-        ) {
-          toggleMist("OFF")
-          addLog(
-            "sensor",
-            `Target humidity reached (${sensors.humidity.toFixed(1)}%). Auto-mode: Turning mist OFF.`,
-            "warning"
-          )
-        }
-      }
     }
-  }, [
-    sensors,
-    status.mode,
-    status.mist,
-    thresholds.humidity,
-    addLog,
-    toggleMist,
-  ])
+  }, [sensors])
 
   useEffect(() => {
     fetchThresholds()

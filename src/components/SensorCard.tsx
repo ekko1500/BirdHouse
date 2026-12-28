@@ -2,6 +2,46 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
 import { useMqtt } from "../lib/mqtt"
 import { Droplets, Thermometer, WifiOff } from "lucide-react"
 
+function SensorBlock({
+  title,
+  pin,
+  temperature,
+  humidity,
+}: {
+  title: string
+  pin: string
+  temperature?: number
+  humidity?: number
+}) {
+  const hasTemp = temperature !== undefined && temperature >= 0
+  const hasHum = humidity !== undefined && humidity >= 0
+  return (
+    <div className="rounded-lg border p-4 space-y-3">
+      <p className="text-sm font-semibold">
+        {title} <span className="text-xs font-normal text-muted-foreground">({pin})</span>
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Thermometer className="h-3.5 w-3.5 text-orange-500" /> Temperature
+          </div>
+          <div className="text-2xl font-bold">
+            {hasTemp ? `${temperature.toFixed(1)}°C` : "--"}
+          </div>
+        </div>
+        <div className="space-y-1">
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Droplets className="h-3.5 w-3.5 text-blue-500" /> Humidity
+          </div>
+          <div className="text-2xl font-bold">
+            {hasHum ? `${humidity.toFixed(1)}%` : "--"}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function SensorCard() {
   const { sensors, status } = useMqtt()
 
@@ -9,7 +49,7 @@ export function SensorCard() {
     return (
       <Card className="h-full">
         <CardHeader>
-          <CardTitle className="text-xl">Temperature & Humidity</CardTitle>
+          <CardTitle className="text-xl">DHT22 Sensors</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col items-center justify-center py-10 space-y-4">
           <WifiOff className="h-8 w-8 text-red-500" />
@@ -22,28 +62,21 @@ export function SensorCard() {
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle className="text-xl">Temperature & Humidity</CardTitle>
+        <CardTitle className="text-xl">DHT22 Sensors</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-8">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <Droplets className="h-4 w-4 text-blue-500" />
-            <span>Humidity</span>
-          </div>
-          <div className="text-4xl font-bold">
-            {sensors.humidity > -1 ? `${sensors.humidity.toFixed(1)}%` : "--"}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <Thermometer className="h-4 w-4 text-orange-500" />
-            <span>Temperature</span>
-          </div>
-          <div className="text-4xl font-bold">
-            {sensors.temperature > -1 ? `${sensors.temperature.toFixed(1)}°C` : "--"}
-          </div>
-        </div>
+      <CardContent className="space-y-4">
+        <SensorBlock
+          title="DHT22-1"
+          pin="GPIO15"
+          temperature={sensors.dht1_temp}
+          humidity={sensors.dht1_hum}
+        />
+        <SensorBlock
+          title="DHT22-2"
+          pin="GPIO2"
+          temperature={sensors.dht2_temp}
+          humidity={sensors.dht2_hum}
+        />
       </CardContent>
     </Card>
   )

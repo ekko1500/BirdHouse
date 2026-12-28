@@ -5,11 +5,11 @@ import { Switch } from './ui/switch';
 import { Label } from './ui/label';
 import { Button } from './ui/button';
 import { Slider } from './ui/slider';
-import { Power, Settings2, AlertTriangle, Cpu, Wind, Droplets, Thermometer, CloudUpload } from 'lucide-react';
+import { Power, Settings2, AlertTriangle, Cpu, Thermometer, CloudUpload } from 'lucide-react';
 import { Badge } from './ui/badge';
 
 export function ControlCard() {
-  const { status, thresholds, toggleMode, toggleMist, toggleFan, saveThresholds } = useMqtt();
+  const { status, sensors, thresholds, toggleMode, toggleMist, saveThresholds } = useMqtt();
   const [isSaving, setIsSaving] = useState(false);
   
   // Local state to prevent slider snapping
@@ -24,7 +24,7 @@ export function ControlCard() {
 
   const isAuto = status.mode === 'auto';
   const isMistOn = status.mist === 'ON';
-  const isFanOn = status.fan === 'ON';
+  const contactorOn = sensors.contactor === 'ON';
 
   const handleSaveToCloud = async () => {
     setIsSaving(true);
@@ -49,7 +49,7 @@ export function ControlCard() {
           <div className="space-y-0.5">
             <Label className="text-base">System Mode</Label>
             <p className="text-xs text-muted-foreground">
-              {isAuto ? 'Automatic sensor-based control' : 'Manual override enabled'}
+              {isAuto ? 'Auto relay control by temperature threshold' : 'Manual override enabled'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -58,11 +58,11 @@ export function ControlCard() {
           </div>
         </div>
 
-        {/* Mist Control */}
+        {/* Relay Control */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <Label className="text-sm font-semibold flex items-center gap-2">
-              <Droplets className="h-4 w-4 text-blue-500" /> Mist Maker
+              <Power className="h-4 w-4 text-blue-500" /> Relay Output (GPIO13)
             </Label>
             <Badge variant={isMistOn ? 'destructive' : 'secondary'} className="px-3 py-1">
               <Power className="h-3 w-3 mr-1" /> {status.mist}
@@ -73,7 +73,6 @@ export function ControlCard() {
             <Button
               variant={isMistOn ? 'destructive' : 'outline'}
               className="flex-1 h-10"
-              disabled={isAuto}
               onClick={() => toggleMist('ON')}
             >
               ON
@@ -81,49 +80,23 @@ export function ControlCard() {
             <Button
               variant={!isMistOn ? 'secondary' : 'outline'}
               className="flex-1 h-10"
-              disabled={isAuto}
               onClick={() => toggleMist('OFF')}
             >
               OFF
             </Button>
           </div>
-        </div>
 
-        {/* Fan Control */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <Label className="text-sm font-semibold flex items-center gap-2">
-              <Wind className="h-4 w-4 text-green-500" /> Fan
-            </Label>
-            <Badge variant={isFanOn ? 'destructive' : 'secondary'} className="px-3 py-1">
-              <Power className="h-3 w-3 mr-1" /> {status.fan}
+          <div className="flex items-center justify-between rounded-md border px-3 py-2 text-xs">
+            <span className="text-muted-foreground">Contactor feedback (GPIO27)</span>
+            <Badge variant={contactorOn ? 'destructive' : 'secondary'}>
+              {sensors.contactor ?? '--'}
             </Badge>
           </div>
-          
-          <div className="flex gap-2">
-            <Button
-              variant={isFanOn ? 'destructive' : 'outline'}
-              className="flex-1 h-10"
-              disabled={isAuto}
-              onClick={() => toggleFan('ON')}
-            >
-              ON
-            </Button>
-            <Button
-              variant={!isFanOn ? 'secondary' : 'outline'}
-              className="flex-1 h-10"
-              disabled={isAuto}
-              onClick={() => toggleFan('OFF')}
-            >
-              OFF
-            </Button>
-          </div>
-          
-          {isAuto && (
-            <p className="text-[11px] text-center text-muted-foreground flex items-center justify-center gap-1">
-              <Settings2 className="h-3 w-3" /> Auto-controlled by sensor thresholds
-            </p>
-          )}
+
+          <p className="text-[11px] text-muted-foreground">
+            Physical push button (GPIO14) toggles this relay and switches the system to manual mode.
+          </p>
+
           {!isAuto && (
             <div className="flex items-center gap-2 p-2 rounded bg-orange-500/10 border border-orange-500/20 text-orange-600 dark:text-orange-400 text-[11px]">
               <AlertTriangle className="h-3 w-3 shrink-0" />
@@ -153,27 +126,7 @@ export function ControlCard() {
           <div className="space-y-6 px-1">
             <div className="space-y-2">
               <div className="flex justify-between text-xs">
-                <span className="flex items-center gap-1"><Droplets className="h-3 w-3" /> Humidity Threshold</span>
-                <span className="font-bold">{localThresholds.humidity}%</span>
-              </div>
-              <Slider
-                value={[localThresholds.humidity]}
-                max={100}
-                min={0}
-                step={1}
-                onValueChange={([val]) => {
-                  isDraggingRef.current = true;
-                  setLocalThresholds(prev => ({ ...prev, humidity: val }));
-                }}
-                onValueCommit={() => {
-                  isDraggingRef.current = false;
-                }}
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs">
-                <span className="flex items-center gap-1"><Thermometer className="h-3 w-3" /> Temp Threshold</span>
+                <span className="flex items-center gap-1"><Thermometer className="h-3 w-3" /> Temperature Threshold</span>
                 <span className="font-bold">{localThresholds.temperature}°C</span>
               </div>
               <Slider
@@ -189,6 +142,9 @@ export function ControlCard() {
                   isDraggingRef.current = false;
                 }}
               />
+              <p className="text-[11px] text-muted-foreground">
+                Auto mode uses this temperature threshold to switch the mist relay.
+              </p>
             </div>
           </div>
         </div>
