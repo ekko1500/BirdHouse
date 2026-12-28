@@ -20,7 +20,6 @@ export interface SystemStatus {
   lastMessage: string | null;
   mode: SystemMode;
   mist: RelayState;
-  fan: RelayState;
   relaySource: RelaySource;
 }
 

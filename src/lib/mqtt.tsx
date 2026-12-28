@@ -31,7 +31,6 @@ interface MqttContextType {
   saveThresholds: (thresholds: Thresholds) => Promise<void>
   toggleMode: () => void
   toggleMist: (state: RelayState) => void
-  toggleFan: (state: RelayState) => void
   clearLogs: () => void
   clearChart: () => void
   connect: () => void
@@ -41,14 +40,10 @@ interface MqttContextType {
 const MqttContext = createContext<MqttContextType | null>(null)
 
 const TOPICS = {
-  HUMIDITY: "home/humidifier/humidity",
-  TEMPERATURE: "home/humidifier/temperature",
   MIST: "home/humidifier/mist",
-  FAN: "home/humidifier/fan",
   MODE: "home/humidifier/mode",
   SENSOR_DATA: "home/humidifier/sensor_data",
   COMMAND: "home/humidifier/command",
-  FAN_COMMAND: "home/humidifier/fan/command",
   THRESHOLDS: "home/humidifier/thresholds",
 }
 
@@ -80,7 +75,6 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
     lastMessage: null,
     mode: "auto",
     mist: "OFF",
-    fan: "OFF",
     relaySource: "Auto",
   })
 
@@ -222,10 +216,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       addLog("connection", `Connected to ${config.broker}`)
 
       mqttClient.subscribe([
-        TOPICS.HUMIDITY,
-        TOPICS.TEMPERATURE,
         TOPICS.MIST,
-        TOPICS.FAN,
         TOPICS.MODE,
         TOPICS.SENSOR_DATA,
         TOPICS.THRESHOLDS,
@@ -342,10 +333,6 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
           if (mistValue) {
             setStatus((prev) => ({ ...prev, mist: mistValue }))
           }
-          const fanValue = data.fan_state ?? data.fan
-          if (fanValue) {
-            setStatus((prev) => ({ ...prev, fan: fanValue }))
-          }
           if (data.mode) setStatus((prev) => ({ ...prev, mode: data.mode }))
 
           const thresholdValue = data.temperature_threshold ?? data.threshold
@@ -364,28 +351,8 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       // Fallback to topic-based parsing
-      if (topic === TOPICS.HUMIDITY) {
-        const val = parseFloat(msg)
-        if (!isNaN(val)) {
-          setSensors((prev) => ({
-            ...prev,
-            humidity: val,
-            timestamp: new Date().toLocaleTimeString(),
-          }))
-        }
-      } else if (topic === TOPICS.TEMPERATURE) {
-        const val = parseFloat(msg)
-        if (!isNaN(val)) {
-          setSensors((prev) => ({
-            ...prev,
-            temperature: val,
-            timestamp: new Date().toLocaleTimeString(),
-          }))
-        }
-      } else if (topic === TOPICS.MIST) {
+      if (topic === TOPICS.MIST) {
         setStatus((prev) => ({ ...prev, mist: msg as RelayState }))
-      } else if (topic === TOPICS.FAN) {
-        setStatus((prev) => ({ ...prev, fan: msg as RelayState }))
       } else if (topic === TOPICS.MODE) {
         setStatus((prev) => ({ ...prev, mode: msg as SystemMode }))
       }
@@ -401,16 +368,6 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         clientRef.current.publish(TOPICS.COMMAND, state)
       }
       setStatus((prev) => ({ ...prev, mist: state }))
-    },
-    [clientRef]
-  )
-
-  const toggleFan = useCallback(
-    (state: RelayState) => {
-      if (clientRef.current) {
-        clientRef.current.publish(TOPICS.FAN_COMMAND, state)
-      }
-      setStatus((prev) => ({ ...prev, fan: state }))
     },
     [clientRef]
   )
@@ -471,7 +428,6 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         saveThresholds,
         toggleMode,
         toggleMist,
-        toggleFan,
         clearLogs,
         clearChart,
         connect,

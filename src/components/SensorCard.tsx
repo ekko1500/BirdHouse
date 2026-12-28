@@ -45,6 +45,20 @@ function SensorBlock({
 export function SensorCard() {
   const { sensors, status } = useMqtt()
 
+  if (status.mqtt !== "connected") {
+    return (
+      <Card className="h-full">
+        <CardHeader>
+          <CardTitle className="text-xl">DHT22 Sensors</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center justify-center py-10 space-y-4">
+          <WifiOff className="h-8 w-8 text-red-500" />
+          <p className="text-sm text-muted-foreground">Connecting to MQTT broker...</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
   if (status.wifi === "disconnected") {
     return (
       <Card className="h-full">
@@ -53,7 +67,7 @@ export function SensorCard() {
         </CardHeader>
         <CardContent className="flex flex-col items-center justify-center py-10 space-y-4">
           <WifiOff className="h-8 w-8 text-red-500" />
-          <p className="text-sm text-muted-foreground">Waiting for sensor data...</p>
+          <p className="text-sm text-muted-foreground">MQTT connected — waiting for ESP32 sensor data...</p>
         </CardContent>
       </Card>
     )
