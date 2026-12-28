@@ -81,13 +81,13 @@ export function SensorCard() {
       <CardContent className="space-y-4">
         <SensorBlock
           title="DHT22-1"
-          pin="GPIO15"
+          pin="GPIO4"
           temperature={sensors.dht1_temp}
           humidity={sensors.dht1_hum}
         />
         <SensorBlock
           title="DHT22-2"
-          pin="GPIO2"
+          pin="GPIO16"
           temperature={sensors.dht2_temp}
           humidity={sensors.dht2_hum}
         />
