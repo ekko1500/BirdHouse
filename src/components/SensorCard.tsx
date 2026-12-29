@@ -1,6 +1,9 @@
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
 import { useMqtt } from "../lib/mqtt"
-import { Droplets, Thermometer, WifiOff } from "lucide-react"
+
+function formatValue(value: number | undefined, unit: string) {
+  if (value === undefined || value < 0) return "--"
+  return `${value.toFixed(1)}${unit}`
+}
 
 function SensorBlock({
   title,
@@ -13,85 +16,58 @@ function SensorBlock({
   temperature?: number
   humidity?: number
 }) {
-  const hasTemp = temperature !== undefined && temperature >= 0
-  const hasHum = humidity !== undefined && humidity >= 0
   return (
-    <div className="rounded-lg border p-4 space-y-3">
-      <p className="text-sm font-semibold">
-        {title} <span className="text-xs font-normal text-muted-foreground">({pin})</span>
-      </p>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Thermometer className="h-3.5 w-3.5 text-orange-500" /> Temperature
-          </div>
-          <div className="text-2xl font-bold">
-            {hasTemp ? `${temperature.toFixed(1)}°C` : "--"}
+    <section className="rounded-3xl border-2 border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-2xl font-extrabold">{title}</h2>
+        <span className="text-lg font-medium text-slate-500">{pin}</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-slate-50 p-4">
+          <div className="text-lg text-slate-600">Temperature</div>
+          <div className="mt-1 text-4xl font-extrabold leading-tight text-orange-600 sm:text-5xl">
+            {formatValue(temperature, "°C")}
           </div>
         </div>
-        <div className="space-y-1">
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Droplets className="h-3.5 w-3.5 text-blue-500" /> Humidity
-          </div>
-          <div className="text-2xl font-bold">
-            {hasHum ? `${humidity.toFixed(1)}%` : "--"}
+        <div className="rounded-2xl bg-slate-50 p-4">
+          <div className="text-lg text-slate-600">Humidity</div>
+          <div className="mt-1 text-4xl font-extrabold leading-tight text-blue-600 sm:text-5xl">
+            {formatValue(humidity, "%")}
           </div>
         </div>
       </div>
-    </div>
+    </section>
   )
 }
 
 export function SensorCard() {
   const { sensors, status } = useMqtt()
-
-  if (status.mqtt !== "connected") {
-    return (
-      <Card className="h-full">
-        <CardHeader>
-          <CardTitle className="text-xl">DHT22 Sensors</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center justify-center py-10 space-y-4">
-          <WifiOff className="h-8 w-8 text-red-500" />
-          <p className="text-sm text-muted-foreground">Connecting to MQTT broker...</p>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (status.wifi === "disconnected") {
-    return (
-      <Card className="h-full">
-        <CardHeader>
-          <CardTitle className="text-xl">DHT22 Sensors</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center justify-center py-10 space-y-4">
-          <WifiOff className="h-8 w-8 text-red-500" />
-          <p className="text-sm text-muted-foreground">MQTT connected — waiting for ESP32 sensor data...</p>
-        </CardContent>
-      </Card>
-    )
-  }
+  const statusMessage =
+    status.mqtt !== "connected"
+      ? "Connecting to MQTT..."
+      : status.wifi === "disconnected"
+        ? "Waiting for ESP32 sensor data..."
+        : ""
 
   return (
-    <Card className="h-full">
-      <CardHeader>
-        <CardTitle className="text-xl">DHT22 Sensors</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <SensorBlock
-          title="DHT22-1"
-          pin="GPIO4"
-          temperature={sensors.dht1_temp}
-          humidity={sensors.dht1_hum}
-        />
-        <SensorBlock
-          title="DHT22-2"
-          pin="GPIO16"
-          temperature={sensors.dht2_temp}
-          humidity={sensors.dht2_hum}
-        />
-      </CardContent>
-    </Card>
+    <>
+      {statusMessage && (
+        <div className="rounded-3xl border-2 border-amber-200 bg-amber-50 p-4 text-xl font-bold text-amber-800 sm:col-span-2">
+          {statusMessage}
+        </div>
+      )}
+      <SensorBlock
+        title="DHT22-1"
+        pin="GPIO4"
+        temperature={sensors.dht1_temp}
+        humidity={sensors.dht1_hum}
+      />
+      <SensorBlock
+        title="DHT22-2"
+        pin="GPIO16"
+        temperature={sensors.dht2_temp}
+        humidity={sensors.dht2_hum}
+      />
+    </>
   )
 }
