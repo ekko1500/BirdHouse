@@ -17,23 +17,18 @@ function SensorBlock({
   humidity?: number
 }) {
   return (
-    <section className="rounded-3xl border-2 border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-2xl font-extrabold">{title}</h2>
-        <span className="text-lg font-medium text-slate-500">{pin}</span>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-slate-50 p-4">
-          <div className="text-lg text-slate-600">Temperature</div>
-          <div className="mt-1 text-4xl font-extrabold leading-tight text-orange-600 sm:text-5xl">
-            {formatValue(temperature, "°C")}
-          </div>
+    <section className="sw-card">
+      <h2>
+        {title} <span className="sw-pin">{pin}</span>
+      </h2>
+      <div className="sw-row">
+        <div className="sw-metric">
+          <div className="sw-label">Temperature</div>
+          <div className="sw-val sw-temp">{formatValue(temperature, "°C")}</div>
         </div>
-        <div className="rounded-2xl bg-slate-50 p-4">
-          <div className="text-lg text-slate-600">Humidity</div>
-          <div className="mt-1 text-4xl font-extrabold leading-tight text-blue-600 sm:text-5xl">
-            {formatValue(humidity, "%")}
-          </div>
+        <div className="sw-metric">
+          <div className="sw-label">Humidity</div>
+          <div className="sw-val sw-hum">{formatValue(humidity, "%")}</div>
         </div>
       </div>
     </section>
@@ -51,11 +46,7 @@ export function SensorCard() {
 
   return (
     <>
-      {statusMessage && (
-        <div className="rounded-3xl border-2 border-amber-200 bg-amber-50 p-4 text-xl font-bold text-amber-800 sm:col-span-2">
-          {statusMessage}
-        </div>
-      )}
+      {statusMessage && <div className="sw-alert">{statusMessage}</div>}
       <SensorBlock
         title="DHT22-1"
         pin="GPIO4"
