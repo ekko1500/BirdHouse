@@ -11,6 +11,7 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSpecifier;
 import android.os.Build;
 import android.provider.Settings;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -18,6 +19,10 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @CapacitorPlugin(
@@ -160,5 +165,41 @@ public class WifiConnectorPlugin extends Plugin {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(intent);
         call.resolve();
+    }
+
+    @PluginMethod
+    public void httpGet(PluginCall call) {
+        String urlString = call.getString("url", "http://192.168.4.1/api/status");
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL(urlString);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setConnectTimeout(4000);
+                connection.setReadTimeout(4000);
+                connection.setUseCaches(false);
+                connection.setInstanceFollowRedirects(false);
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : (status >= 400 ? connection.getErrorStream() : null);
+                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                if (stream != null) {
+                    byte[] chunk = new byte[1024];
+                    int count;
+                    while ((count = stream.read(chunk)) != -1) {
+                        buffer.write(chunk, 0, count);
+                    }
+                    stream.close();
+                }
+                String body = buffer.toString("UTF-8");
+                JSObject result = new JSObject();
+                result.put("status", status);
+                result.put("body", body);
+                getActivity().runOnUiThread(() -> call.resolve(result));
+            } catch (Exception e) {
+                getActivity().runOnUiThread(() -> call.reject(e.getMessage() == null ? "HTTP request failed" : e.getMessage()));
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }).start();
     }
 }
