@@ -1,7 +1,7 @@
 import { useMqtt } from "../lib/mqtt"
 
-function formatValue(value: number | undefined, unit: string) {
-  if (value === undefined || value < 0) return "--"
+function formatValue(value: number | null | undefined, unit: string) {
+  if (value === null || value === undefined || !Number.isFinite(value) || value < 0) return "--"
   return `${value.toFixed(1)}${unit}`
 }
 
@@ -13,8 +13,8 @@ function SensorBlock({
 }: {
   title: string
   pin: string
-  temperature?: number
-  humidity?: number
+  temperature?: number | null
+  humidity?: number | null
 }) {
   return (
     <section className="sw-card">

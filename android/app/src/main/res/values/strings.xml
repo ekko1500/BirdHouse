@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Swiftlet House</string>
+    <string name="title_activity_main">Swiftlet House</string>
+    <string name="package_name">com.swiftlet.house</string>
+    <string name="custom_url_scheme">com.swiftlet.house</string>
+</resources>

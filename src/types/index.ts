@@ -5,10 +5,10 @@ export type RelaySource = 'Auto' | 'Manual' | 'Manual Override';
 export interface SensorData {
   humidity: number;
   temperature: number;
-  dht1_temp?: number;
-  dht1_hum?: number;
-  dht2_temp?: number;
-  dht2_hum?: number;
+  dht1_temp?: number | null;
+  dht1_hum?: number | null;
+  dht2_temp?: number | null;
+  dht2_hum?: number | null;
   threshold?: number;
   contactor?: string;
   timestamp: string;

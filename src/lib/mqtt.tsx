@@ -81,10 +81,10 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   const [sensors, setSensors] = useState<SensorData>({
     humidity: -1,
     temperature: -1,
-    dht1_temp: -1,
-    dht1_hum: -1,
-    dht2_temp: -1,
-    dht2_hum: -1,
+    dht1_temp: null,
+    dht1_hum: null,
+    dht2_temp: null,
+    dht2_hum: null,
     threshold: 30,
     contactor: "OFF",
     timestamp: "Waiting...",
@@ -290,40 +290,26 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
           const data = JSON.parse(msg)
 
           setSensors((prev) => {
-            const newHumidity =
-              data.humidity !== undefined
-                ? Number(data.humidity)
-                : prev.humidity
-            const newTemperature =
-              data.temperature !== undefined
-                ? Number(data.temperature)
-                : prev.temperature
+            const num = (value: unknown): number | null => {
+              if (value === null || value === undefined || value === "") return null
+              const n = Number(value)
+              return Number.isFinite(n) ? n : null
+            }
+            const newHumidity = num(data.humidity) ?? prev.humidity
+            const newTemperature = num(data.temperature) ?? prev.temperature
             return {
               ...prev,
-              humidity: isNaN(newHumidity) ? prev.humidity : newHumidity,
-              temperature: isNaN(newTemperature)
-                ? prev.temperature
-                : newTemperature,
+              humidity: newHumidity,
+              temperature: newTemperature,
               dht1_temp:
-                data.dht1_temp !== undefined
-                  ? Number(data.dht1_temp)
-                  : prev.dht1_temp,
+                data.dht1_temp !== undefined ? num(data.dht1_temp) : prev.dht1_temp,
               dht1_hum:
-                data.dht1_hum !== undefined
-                  ? Number(data.dht1_hum)
-                  : prev.dht1_hum,
+                data.dht1_hum !== undefined ? num(data.dht1_hum) : prev.dht1_hum,
               dht2_temp:
-                data.dht2_temp !== undefined
-                  ? Number(data.dht2_temp)
-                  : prev.dht2_temp,
+                data.dht2_temp !== undefined ? num(data.dht2_temp) : prev.dht2_temp,
               dht2_hum:
-                data.dht2_hum !== undefined
-                  ? Number(data.dht2_hum)
-                  : prev.dht2_hum,
-              threshold:
-                data.threshold !== undefined
-                  ? Number(data.threshold)
-                  : prev.threshold,
+                data.dht2_hum !== undefined ? num(data.dht2_hum) : prev.dht2_hum,
+              threshold: num(data.threshold) ?? prev.threshold,
               contactor: data.contactor ?? prev.contactor,
               timestamp: new Date().toLocaleTimeString(),
             }
