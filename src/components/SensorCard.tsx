@@ -48,13 +48,13 @@ export function SensorCard() {
     <>
       {statusMessage && <div className="sw-alert">{statusMessage}</div>}
       <SensorBlock
-        title="DHT22-1"
+        title="အပေါ်ထပ်"
         pin="GPIO4"
         temperature={sensors.dht1_temp}
         humidity={sensors.dht1_hum}
       />
       <SensorBlock
-        title="DHT22-2"
+        title="အောက်ထပ်"
         pin="GPIO16"
         temperature={sensors.dht2_temp}
         humidity={sensors.dht2_hum}

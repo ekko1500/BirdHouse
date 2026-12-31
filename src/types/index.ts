@@ -10,6 +10,7 @@ export interface SensorData {
   dht2_temp?: number | null;
   dht2_hum?: number | null;
   threshold?: number;
+  interval?: number;
   contactor?: string;
   timestamp: string;
 }

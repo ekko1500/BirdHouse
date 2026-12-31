@@ -21,6 +21,7 @@ interface ApStatus {
   temperature: number | null;
   humidity: number | null;
   threshold: number;
+  interval: number;
   mode: string;
   mist: string;
   fan: string;
@@ -216,13 +217,13 @@ export function ApTab() {
               {status ? (
                 <>
                   <ApSensorCard
-                    title="DHT22-1"
+                    title="အပေါ်ထပ်"
                     pin="GPIO4"
                     temperature={status.dht1_temp}
                     humidity={status.dht1_hum}
                   />
                   <ApSensorCard
-                    title="DHT22-2"
+                    title="အောက်ထပ်"
                     pin="GPIO16"
                     temperature={status.dht2_temp}
                     humidity={status.dht2_hum}
@@ -231,12 +232,6 @@ export function ApTab() {
                   <section className="sw-card sw-card-full">
                     <h2>Control</h2>
 
-                    <div className="sw-status">
-                      <span>Relay</span>
-                      <span className={`sw-badge ${isRelayOn ? "sw-on" : "sw-off"}`}>
-                        {status.mist}
-                      </span>
-                    </div>
                     <div className="sw-btns">
                       <button
                         type="button"
@@ -257,7 +252,7 @@ export function ApTab() {
                     </div>
 
                     <div className="sw-status">
-                      <span>Contactor</span>
+                      <span>ရေငွေ့စက်</span>
                       <span className={`sw-badge ${contactorOn ? "sw-on" : "sw-off"}`}>
                         {status.contactor}
                       </span>
@@ -303,6 +298,29 @@ export function ApTab() {
                         type="button"
                         disabled={busy}
                         onClick={() => sendAction("/threshold/up")}
+                        className="sw-btn sw-step"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <div className="sw-status">
+                      <span>Reading interval</span>
+                    </div>
+                    <div className="sw-threshold">
+                      <button
+                        type="button"
+                        disabled={busy || status.interval <= 5}
+                        onClick={() => sendAction("/interval/down")}
+                        className="sw-btn sw-step"
+                      >
+                        −
+                      </button>
+                      <div className="sw-val">{status.interval}s</div>
+                      <button
+                        type="button"
+                        disabled={busy || status.interval >= 30}
+                        onClick={() => sendAction("/interval/up")}
                         className="sw-btn sw-step"
                       >
                         +

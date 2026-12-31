@@ -31,6 +31,7 @@ interface MqttContextType {
   saveThresholds: (thresholds: Thresholds) => Promise<void>
   toggleMode: () => void
   toggleMist: (state: RelayState) => void
+  adjustInterval: (value: number) => void
   clearLogs: () => void
   clearChart: () => void
   connect: () => void
@@ -86,6 +87,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
     dht2_temp: null,
     dht2_hum: null,
     threshold: 30,
+    interval: 5,
     contactor: "OFF",
     timestamp: "Waiting...",
   })
@@ -310,6 +312,10 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
               dht2_hum:
                 data.dht2_hum !== undefined ? num(data.dht2_hum) : prev.dht2_hum,
               threshold: num(data.threshold) ?? prev.threshold,
+              interval:
+                data.interval !== undefined && !isNaN(Number(data.interval))
+                  ? Number(data.interval)
+                  : prev.interval,
               contactor: data.contactor ?? prev.contactor,
               timestamp: new Date().toLocaleTimeString(),
             }
@@ -365,6 +371,14 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [client, status.mode])
 
+  const adjustInterval = useCallback((value: number) => {
+    const clamped = Math.min(30, Math.max(5, value))
+    if (clientRef.current) {
+      clientRef.current.publish(TOPICS.COMMAND, JSON.stringify({ interval: clamped }))
+    }
+    setSensors((prev) => ({ ...prev, interval: clamped }))
+  }, [])
+
   const disconnect = useCallback(() => {
     if (clientRef.current) {
       clientRef.current.end(true)
@@ -416,6 +430,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         toggleMist,
         clearLogs,
         clearChart,
+        adjustInterval,
         connect,
         disconnect,
       }}
