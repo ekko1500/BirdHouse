@@ -363,15 +363,6 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
           }
           if (data.mode) setStatus((prev) => ({ ...prev, mode: data.mode }))
 
-          const thresholdValue = data.temperature_threshold ?? data.threshold
-          if (thresholdValue !== undefined && !isNaN(Number(thresholdValue))) {
-            const next = {
-              ...thresholdsRef.current,
-              temperature: Number(thresholdValue),
-            }
-            thresholdsRef.current = next
-            setThresholds(next)
-          }
           return
         } catch (e) {
           console.error("JSON parse error", e)
