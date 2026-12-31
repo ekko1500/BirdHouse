@@ -57,11 +57,11 @@ function ApSensorCard({
       </h2>
       <div className="sw-row">
         <div className="sw-metric">
-          <div className="sw-label">Temperature</div>
+          <div className="sw-label">အပူချိန်</div>
           <div className="sw-val sw-temp">{formatValue(temperature, "°C")}</div>
         </div>
         <div className="sw-metric">
-          <div className="sw-label">Humidity</div>
+          <div className="sw-label">စိုထိုင်းဆ</div>
           <div className="sw-val sw-hum">{formatValue(humidity, "%")}</div>
         </div>
       </div>
@@ -85,7 +85,7 @@ export function ApTab() {
         setMessage("");
       }
     } catch {
-      setMessage("Waiting for device at 192.168.4.1...");
+      setMessage("192.168.4.1 တွင် စက်ကို စောင့်ဆိုင်းနေသည်...");
     }
   }, []);
 
@@ -106,18 +106,18 @@ export function ApTab() {
 
   const connect = async () => {
     setConnecting(true);
-    setMessage("Requesting WiFi permission...");
+    setMessage("WiFi ခွင့်ပြုချက် တောင်းဆိုနေသည်...");
     try {
       if (!native) {
-        throw new Error("Use the Android app to connect automatically.");
+        throw new Error("အလိုအလျောက်ချိတ်ဆက်ရန် Android အက်ပ်ကို သုံးပါ။");
       }
       await WifiConnector.connect({ ssid: AP_SSID, password: AP_PASSWORD });
       await new Promise((resolve) => setTimeout(resolve, 600));
       setConnected(true);
-      setMessage("Connected to " + AP_SSID);
+      setMessage("ချိတ်ဆက်ပြီး " + AP_SSID);
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
-      setMessage("Could not connect: " + text);
+      setMessage("မချိတ်ဆက်နိုင်ပါ: " + text);
     } finally {
       setConnecting(false);
     }
@@ -140,7 +140,7 @@ export function ApTab() {
       await WifiConnector.openWifiSettings();
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
-      setMessage("Could not open WiFi settings: " + text);
+      setMessage("WiFi ဆက်တင်ကို မဖွင့်နိုင်ပါ: " + text);
     }
   };
 
@@ -151,32 +151,31 @@ export function ApTab() {
       await refresh();
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
-      setMessage("Device command failed: " + text);
+      setMessage("စက် အမိန့်ပေးမှု မအောင်မြင်ပါ: " + text);
     } finally {
       setBusy(false);
     }
   };
 
   const isRelayOn = status?.mist === "ON";
-  const isAuto = status?.mode === "auto";
   const contactorOn = status?.contactor === "ON";
 
   return (
     <div className="sw-ui">
       <div className="sw-wrap">
-        <h1>Swiftlet House</h1>
-        <p className="sw-sub">AP Mode — direct device connection</p>
+        <h1>ငှက်သိုက်အိမ်</h1>
+        <p className="sw-sub">AP မုဒ် — စက်နှင့် တိုက်ရိုက်ချိတ်ဆက်</p>
 
         <div className="sw-grid">
           {!connected ? (
             <section className="sw-card sw-card-full">
-              <h2>Connect to Device WiFi</h2>
+              <h2>စက် WiFi သို့ ချိတ်ဆက်ပါ</h2>
               <p className="sw-ap-text">
-                If the ESP32 cannot connect to your home WiFi, it creates its own WiFi hotspot.
+                ESP32 သည် အိမ် WiFi သို့ မချိတ်ဆက်နိုင်ပါက ၎င်း၏ကိုယ်ပိုင် WiFi hotspot တစ်ခု ဖန်တီးပါသည်။
               </p>
               <div className="sw-ap-info">
-                <div>WiFi name: <strong>{AP_SSID}</strong></div>
-                <div>Password: <strong>{AP_PASSWORD}</strong></div>
+                <div>WiFi အမည်: <strong>{AP_SSID}</strong></div>
+                <div>စကားဝှက်: <strong>{AP_PASSWORD}</strong></div>
               </div>
               <button
                 type="button"
@@ -184,7 +183,7 @@ export function ApTab() {
                 onClick={connect}
                 className="sw-btn sw-btn-on sw-ap-btn"
               >
-                {connecting ? "Connecting..." : "Connect Automatically"}
+                {connecting ? "ချိတ်ဆက်နေသည်..." : "အလိုအလျောက် ချိတ်ဆက်မည်"}
               </button>
               <button
                 type="button"
@@ -192,23 +191,23 @@ export function ApTab() {
                 onClick={openWifiSettings}
                 className="sw-btn sw-btn-outline sw-ap-btn"
               >
-                Open WiFi Settings
+                WiFi ဆက်တင် ဖွင့်မည်
               </button>
               {message && <p className="sw-ap-msg">{message}</p>}
               <p className="sw-ap-text">
-                After connecting, the device page is available at <strong>192.168.4.1</strong>.
+                ချိတ်ဆက်ပြီးပါက စက်၏ စာမျက်နှာကို <strong>192.168.4.1</strong> တွင် ကြည့်ရှုနိုင်ပါသည်။
               </p>
             </section>
           ) : (
             <>
               <section className="sw-card sw-card-full">
                 <div className="sw-status">
-                  <span>Device AP</span>
-                  <span className="sw-badge sw-on">CONNECTED</span>
+                  <span>စက် AP</span>
+                  <span className="sw-badge sw-on">ချိတ်ဆက်ပြီး</span>
                 </div>
                 <div className="sw-btns">
                   <button type="button" onClick={disconnect} className="sw-btn sw-btn-outline">
-                    Disconnect
+                    ချိတ်ဆက်မှု ဖြုတ်မည်
                   </button>
                 </div>
                 {message && <p className="sw-ap-msg">{message}</p>}
@@ -230,7 +229,7 @@ export function ApTab() {
                   />
 
                   <section className="sw-card sw-card-full">
-                    <h2>Control</h2>
+                    <h2>ထိန်းချုပ်မှု</h2>
 
                     <div className="sw-btns">
                       <button
@@ -239,7 +238,7 @@ export function ApTab() {
                         onClick={() => sendAction("/relay/on")}
                         className={`sw-btn ${isRelayOn ? "sw-btn-on" : "sw-btn-outline-on"}`}
                       >
-                        Turn ON
+                        ဖွင့်မည်
                       </button>
                       <button
                         type="button"
@@ -247,7 +246,7 @@ export function ApTab() {
                         onClick={() => sendAction("/relay/off")}
                         className={`sw-btn ${!isRelayOn ? "sw-btn-off" : "sw-btn-outline-off"}`}
                       >
-                        Turn OFF
+                        ပိတ်မည်
                       </button>
                     </div>
 
@@ -259,30 +258,7 @@ export function ApTab() {
                     </div>
 
                     <div className="sw-status">
-                      <span>Mode</span>
-                      <span className="sw-badge sw-off">{status.mode.toUpperCase()}</span>
-                    </div>
-                    <div className="sw-btns">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => sendAction("/mode/auto")}
-                        className={`sw-btn ${isAuto ? "sw-btn-active" : "sw-btn-outline"}`}
-                      >
-                        AUTO
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => sendAction("/mode/manual")}
-                        className={`sw-btn ${!isAuto ? "sw-btn-active" : "sw-btn-outline"}`}
-                      >
-                        MANUAL
-                      </button>
-                    </div>
-
-                    <div className="sw-status">
-                      <span>Temperature threshold</span>
+                      <span>အပူချိန် သတ်မှတ်ချက်</span>
                     </div>
                     <div className="sw-threshold">
                       <button
@@ -305,7 +281,7 @@ export function ApTab() {
                     </div>
 
                     <div className="sw-status">
-                      <span>Reading interval</span>
+                      <span>ဖတ်ချိန် ကြားကာလ</span>
                     </div>
                     <div className="sw-threshold">
                       <button
@@ -330,13 +306,13 @@ export function ApTab() {
                 </>
               ) : (
                 <section className="sw-card sw-card-full">
-                  <p className="sw-ap-text">Loading device data from 192.168.4.1...</p>
+                  <p className="sw-ap-text">192.168.4.1 မှ စက်ဒေတာများ ဖတ်နေသည်...</p>
                 </section>
               )}
             </>
           )}
         </div>
-        <p className="sw-footer">Swiftlet House control • 192.168.4.1</p>
+        <p className="sw-footer">ငှက်သိုက်အိမ် ထိန်းချုပ်မှု • 192.168.4.1</p>
       </div>
     </div>
   );

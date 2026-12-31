@@ -34,6 +34,7 @@ interface MqttContextType {
   adjustInterval: (value: number) => void
   clearLogs: () => void
   clearChart: () => void
+  refreshChart: () => Promise<void>
   connect: () => void
   disconnect: () => void
 }
@@ -55,7 +56,7 @@ const SENSOR_TABLE = "sensor_readings"
 export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   const [config, setConfig] = useState<MqttConfig>({
     broker: "broker.emqx.io",
-    port: window.location.protocol === 'https:' ? 8084 : 8083, // Secure WSS port for HTTPS
+    port: window.location.protocol === "https:" ? 8084 : 8083, // Secure WSS port for HTTPS
     clientId: `webclient_${Math.random().toString(16).slice(2, 10)}`,
   })
 
@@ -66,6 +67,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   const [client, setClient] = useState<mqtt.MqttClient | null>(null)
   const clientRef = useRef<mqtt.MqttClient | null>(null)
   const thresholdsRef = useRef(thresholds)
+  const lastLogRef = useRef(0)
 
   useEffect(() => {
     thresholdsRef.current = thresholds
@@ -136,7 +138,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         .from(SENSOR_TABLE)
         .select("humidity, temperature, created_at")
         .order("created_at", { ascending: false })
-        .limit(20)
+        .limit(100)
 
       if (error) throw error
       if (data) {
@@ -153,6 +155,28 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [])
 
+  const logSensorData = useCallback((data: Record<string, unknown>) => {
+    const now = Date.now()
+    if (now - lastLogRef.current < 30000) return
+    const humidity = Number(data.humidity)
+    const temperature = Number(data.temperature)
+    if (!Number.isFinite(humidity) || !Number.isFinite(temperature)) return
+    lastLogRef.current = now
+    supabase
+      .from(SENSOR_TABLE)
+      .insert({
+        humidity,
+        temperature,
+        mist_state: data.mist ?? null,
+        fan_state: data.fan ?? null,
+        operation_mode: data.mode ?? null,
+        temperature_threshold: data.threshold ?? null,
+      })
+      .then(({ error }) => {
+        if (error) console.error("Error logging sensor data:", error)
+      })
+  }, [])
+
   const saveThresholds = useCallback(async (newThresholds: Thresholds) => {
     try {
       const { error } = await supabase.from(THRESHOLD_TABLE).upsert({
@@ -164,12 +188,15 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       if (error) throw error
       thresholdsRef.current = newThresholds
       setThresholds(newThresholds)
-      
+
       // Publish to ESP32 so it updates immediately
       if (clientRef.current) {
-        clientRef.current.publish(TOPICS.THRESHOLDS, JSON.stringify({
-          temperature: newThresholds.temperature
-        }))
+        clientRef.current.publish(
+          TOPICS.THRESHOLDS,
+          JSON.stringify({
+            temperature: newThresholds.temperature,
+          })
+        )
       }
 
       toast.success("Thresholds saved to Cloud")
@@ -202,7 +229,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       clientRef.current.end(true)
     }
 
-    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+    const protocol = window.location.protocol === "https:" ? "wss" : "ws"
     const url = `${protocol}://${config.broker}:${config.port}/mqtt`
     setStatus((prev) => ({ ...prev, mqtt: "connecting" }))
 
@@ -250,21 +277,19 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       }))
 
       if (esp32TimeoutRef.current) clearTimeout(esp32TimeoutRef.current)
-      esp32TimeoutRef.current = setTimeout(
-        () => {
-          setStatus((prev) => ({ ...prev, wifi: "disconnected" }))
-          setSensors((prev) => ({
-            ...prev,
-            timestamp: "Connection lost",
-          }))
-        },
-        6 * 60 * 1000
-      )
+      esp32TimeoutRef.current = setTimeout(() => {
+        setStatus((prev) => ({ ...prev, wifi: "disconnected" }))
+        setSensors((prev) => ({
+          ...prev,
+          timestamp: "Connection lost",
+        }))
+      }, 30 * 1000)
 
       if (topic === TOPICS.THRESHOLDS) {
         try {
           const data = JSON.parse(msg)
-          const thresholdValue = data.temperature ?? data.temperature_threshold ?? data.temp
+          const thresholdValue =
+            data.temperature ?? data.temperature_threshold ?? data.temp
           if (thresholdValue !== undefined && !isNaN(Number(thresholdValue))) {
             const next = {
               ...thresholdsRef.current,
@@ -293,7 +318,8 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
 
           setSensors((prev) => {
             const num = (value: unknown): number | null => {
-              if (value === null || value === undefined || value === "") return null
+              if (value === null || value === undefined || value === "")
+                return null
               const n = Number(value)
               return Number.isFinite(n) ? n : null
             }
@@ -304,13 +330,21 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
               humidity: newHumidity,
               temperature: newTemperature,
               dht1_temp:
-                data.dht1_temp !== undefined ? num(data.dht1_temp) : prev.dht1_temp,
+                data.dht1_temp !== undefined
+                  ? num(data.dht1_temp)
+                  : prev.dht1_temp,
               dht1_hum:
-                data.dht1_hum !== undefined ? num(data.dht1_hum) : prev.dht1_hum,
+                data.dht1_hum !== undefined
+                  ? num(data.dht1_hum)
+                  : prev.dht1_hum,
               dht2_temp:
-                data.dht2_temp !== undefined ? num(data.dht2_temp) : prev.dht2_temp,
+                data.dht2_temp !== undefined
+                  ? num(data.dht2_temp)
+                  : prev.dht2_temp,
               dht2_hum:
-                data.dht2_hum !== undefined ? num(data.dht2_hum) : prev.dht2_hum,
+                data.dht2_hum !== undefined
+                  ? num(data.dht2_hum)
+                  : prev.dht2_hum,
               threshold: num(data.threshold) ?? prev.threshold,
               interval:
                 data.interval !== undefined && !isNaN(Number(data.interval))
@@ -320,6 +354,8 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
               timestamp: new Date().toLocaleTimeString(),
             }
           })
+
+          logSensorData(data)
 
           const mistValue = data.mist_state ?? data.mist
           if (mistValue) {
@@ -352,7 +388,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
 
     clientRef.current = mqttClient
     setClient(mqttClient)
-  }, [config, addLog])
+  }, [config, addLog, logSensorData])
 
   const toggleMist = useCallback(
     (state: RelayState) => {
@@ -374,7 +410,10 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   const adjustInterval = useCallback((value: number) => {
     const clamped = Math.min(30, Math.max(5, value))
     if (clientRef.current) {
-      clientRef.current.publish(TOPICS.COMMAND, JSON.stringify({ interval: clamped }))
+      clientRef.current.publish(
+        TOPICS.COMMAND,
+        JSON.stringify({ interval: clamped })
+      )
     }
     setSensors((prev) => ({ ...prev, interval: clamped }))
   }, [])
@@ -391,7 +430,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     if (sensors.humidity > 0) {
       const time = new Date().toLocaleTimeString()
-      setChartData((prev) => [...prev, { ...sensors, time }].slice(-20))
+      setChartData((prev) => [...prev, { ...sensors, time }].slice(-300))
     }
   }, [sensors])
 
@@ -430,6 +469,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         toggleMist,
         clearLogs,
         clearChart,
+        refreshChart: fetchHistoricalData,
         adjustInterval,
         connect,
         disconnect,

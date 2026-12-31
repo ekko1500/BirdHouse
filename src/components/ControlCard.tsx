@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useMqtt } from "../lib/mqtt"
 
 export function ControlCard() {
-  const { status, sensors, thresholds, toggleMode, toggleMist, saveThresholds, adjustInterval } = useMqtt()
+  const { status, sensors, thresholds, toggleMist, saveThresholds, adjustInterval } = useMqtt()
   const [localThresholds, setLocalThresholds] = useState(thresholds)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -12,7 +12,6 @@ export function ControlCard() {
     setLocalThresholds(thresholds)
   }, [thresholds])
 
-  const isAuto = status.mode === "auto"
   const isRelayOn = status.mist === "ON"
   const contactorOn = sensors.contactor === "ON"
 
@@ -30,7 +29,7 @@ export function ControlCard() {
 
   return (
     <section className="sw-card sw-card-full">
-      <h2>Control</h2>
+      <h2>ထိန်းချုပ်မှု</h2>
 
       <div className="sw-btns">
         <button
@@ -38,14 +37,14 @@ export function ControlCard() {
           onClick={() => toggleMist("ON")}
           className={`sw-btn ${isRelayOn ? "sw-btn-on" : "sw-btn-outline-on"}`}
         >
-          Turn ON
+          ဖွင့်မည်
         </button>
         <button
           type="button"
           onClick={() => toggleMist("OFF")}
           className={`sw-btn ${!isRelayOn ? "sw-btn-off" : "sw-btn-outline-off"}`}
         >
-          Turn OFF
+          ပိတ်မည်
         </button>
       </div>
 
@@ -57,33 +56,7 @@ export function ControlCard() {
       </div>
 
       <div className="sw-status">
-        <span>Mode</span>
-        <span className="sw-badge sw-off">{status.mode.toUpperCase()}</span>
-      </div>
-
-      <div className="sw-btns">
-        <button
-          type="button"
-          onClick={() => {
-            if (!isAuto) toggleMode()
-          }}
-          className={`sw-btn ${isAuto ? "sw-btn-active" : "sw-btn-outline"}`}
-        >
-          AUTO
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (isAuto) toggleMode()
-          }}
-          className={`sw-btn ${!isAuto ? "sw-btn-active" : "sw-btn-outline"}`}
-        >
-          MANUAL
-        </button>
-      </div>
-
-      <div className="sw-status">
-        <span>Temperature threshold</span>
+        <span>အပူချိန် သတ်မှတ်ချက်</span>
       </div>
 
       <div className="sw-threshold">
@@ -107,7 +80,7 @@ export function ControlCard() {
       </div>
 
       <div className="sw-status">
-        <span>Reading interval</span>
+        <span>ဖတ်ချိန် ကြားကာလ</span>
       </div>
 
       <div className="sw-threshold">
@@ -130,7 +103,7 @@ export function ControlCard() {
         </button>
       </div>
 
-      {isSaving && <p className="sw-label">Saving...</p>}
+      {isSaving && <p className="sw-label">သိမ်းဆည်းနေသည်...</p>}
     </section>
   )
 }
