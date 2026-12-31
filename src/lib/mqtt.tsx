@@ -113,7 +113,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       const { data, error } = await supabase
         .from(THRESHOLD_TABLE)
-        .select("threhold_for_temperature, threhold_for_humidity")
+        .select("threhold_for_temperature, threhold_for_humidity, reading_interval")
         .limit(1)
         .single()
 
@@ -126,6 +126,15 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         thresholdsRef.current = nextThresholds
         setThresholds(nextThresholds)
         publishThresholdsToEsp32(nextThresholds)
+        if (data.reading_interval !== undefined && data.reading_interval !== null) {
+          setSensors((prev) => ({ ...prev, interval: Number(data.reading_interval) }))
+          if (clientRef.current) {
+            clientRef.current.publish(
+              TOPICS.COMMAND,
+              JSON.stringify({ interval: Number(data.reading_interval) })
+            )
+          }
+        }
       }
     } catch (err) {
       console.error("Error fetching thresholds:", err)
@@ -346,10 +355,6 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
                   ? num(data.dht2_hum)
                   : prev.dht2_hum,
               threshold: num(data.threshold) ?? prev.threshold,
-              interval:
-                data.interval !== undefined && !isNaN(Number(data.interval))
-                  ? Number(data.interval)
-                  : prev.interval,
               contactor: data.contactor ?? prev.contactor,
               timestamp: new Date().toLocaleTimeString(),
             }
@@ -398,16 +403,40 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [client, status.mode])
 
-  const adjustInterval = useCallback((value: number) => {
-    const clamped = Math.min(30, Math.max(5, value))
+  const saveInterval = useCallback(async (value: number) => {
+    const clamped = Math.min(30, Math.max(5, Math.round(value)))
+    setSensors((prev) => ({ ...prev, interval: clamped }))
     if (clientRef.current) {
       clientRef.current.publish(
         TOPICS.COMMAND,
         JSON.stringify({ interval: clamped })
       )
     }
-    setSensors((prev) => ({ ...prev, interval: clamped }))
+    try {
+      const { error } = await supabase.from(THRESHOLD_TABLE).upsert({
+        id: 1,
+        reading_interval: clamped,
+      })
+      if (error) throw error
+    } catch (err) {
+      console.error("Error saving interval:", err)
+    }
   }, [])
+
+  const adjustInterval = useCallback(
+    (value: number) => {
+      const clamped = Math.min(30, Math.max(5, value))
+      if (clientRef.current) {
+        clientRef.current.publish(
+          TOPICS.COMMAND,
+          JSON.stringify({ interval: clamped })
+        )
+      }
+      setSensors((prev) => ({ ...prev, interval: clamped }))
+      saveInterval(clamped)
+    },
+    [saveInterval]
+  )
 
   const disconnect = useCallback(() => {
     if (clientRef.current) {
