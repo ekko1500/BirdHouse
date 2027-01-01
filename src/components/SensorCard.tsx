@@ -60,10 +60,10 @@ export function SensorCard() {
     debugTitle = ""
     debugMessage = ""
   } else if (status.wifi === "disconnected") {
-    // App is connected to MQTT broker, but no ESP32 message received recently.
-    debugTitle = "ESP32 က တုံ့ပြန်မနေပါ"
+    // App is connected to MQTT broker, but no ESP32 sensor_data received.
+    debugTitle = "ESP32 က MQTT မှ တုံ့ပြန်မနေပါ"
     debugMessage =
-      "MQTT ဆာဗာ ချိတ်ဆက်ထားသည်၊ သို့သော် ESP32 ထံမှ ဒေတာ မရောက်သေးပါ (သို့) ၃၀ စက္ကန့်အတွင်း မရောက်ပါ။ ESP32 power / WiFi / router internet စစ်ပါ။"
+      "အက်ပ်က MQTT broker ကို ချိတ်ဆက်ထားပြီးပါပြီ၊ သို့သော် ESP32 ထံမှ sensor data မရောက်သေးပါ။ ESP32 ကို WiFi/Internet ရှိ router ချိတ်ထားရမည်။ AP mode သုံးနေပါက အပေါ်က AP Mode tab ကို သုံးပါ။"
   } else if (!hasValidReading) {
     // ESP32 is responding via MQTT, but sensor values are invalid.
     debugTitle = "အာရုံခံ (DHT) အမှား"
