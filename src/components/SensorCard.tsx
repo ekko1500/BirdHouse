@@ -49,20 +49,29 @@ export function SensorCard() {
   )
 
   let debugMessage = ""
+  let debugTitle = ""
   if (status.mqtt === "disconnected") {
-    debugMessage = "ကွန်ရက် အမှား- MQTT ဆာဗာသို့ ဆက်သွယ်၍မရပါ"
+    debugTitle = "MQTT ဆာဗာ ချိတ်ဆက်မရပါ"
+    debugMessage = "အက်ပ်က MQTT broker (broker.emqx.io) ကို မရောက်နိုင်ပါ။ ဖုန်း/ကွန်ပျူတာ အင်တာနက် စစ်ပါ။"
   } else if (status.wifi === "disconnected") {
-    debugMessage = "ESP32 ချိတ်ဆက်မှုမရှိပါ — ဒေတာ မရောက်တာ စက္ကန့် ၃၀ ကျော်ပါပြီ"
+    debugTitle = "ESP32 က တုံ့ပြန်မနေပါ"
+    debugMessage = "MQTT ဆာဗာ ချိတ်ဆက်ထားသည်၊ သို့သော် ESP32 ထံမှ ဒေတာ ၃၀ စက္ကန့်အတွင်း မရောက်ပါ။ ESP32 power / WiFi / router internet စစ်ပါ။"
   } else if (!hasValidReading) {
-    debugMessage = "ESP32 ချိတ်ဆက်ထားပါသည် — အာရုံခံဖတ်မှု မအောင်မြင်ပါ (DHT ဝါယာစစ်ဆေးပါ)"
+    debugTitle = "အာရုံခံ (DHT) အမှား"
+    debugMessage = "ESP32 က MQTT ကို တုံ့ပြန်နေပါသည်၊ သို့သော် အာရုံခံဖတ်မှု မမှန်ပါ (NaN)။ DHT ဝါယာ/ဆင်ဆာ စစ်ပါ။"
   }
 
   const connectingMessage =
-    status.mqtt === "connecting" && !debugMessage ? "MQTT သို့ ချိတ်ဆက်နေသည်..." : ""
+    status.mqtt === "connecting" && !debugMessage ? "MQTT ဆာဗာသို့ ချိတ်ဆက်နေသည်..." : ""
 
   return (
     <>
-      {debugMessage && <div className="sw-alert sw-alert-error">{debugMessage}</div>}
+      {debugMessage && (
+        <div className="sw-alert sw-alert-error">
+          {debugTitle && <strong style={{ display: "block", marginBottom: 4 }}>{debugTitle}</strong>}
+          <span>{debugMessage}</span>
+        </div>
+      )}
       {connectingMessage && <div className="sw-alert">{connectingMessage}</div>}
       <SensorBlock
         title="အပေါ်ထပ်"
