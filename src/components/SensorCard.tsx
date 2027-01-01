@@ -50,19 +50,29 @@ export function SensorCard() {
 
   let debugMessage = ""
   let debugTitle = ""
+
   if (status.mqtt === "disconnected") {
     debugTitle = "MQTT ဆာဗာ ချိတ်ဆက်မရပါ"
-    debugMessage = "အက်ပ်က MQTT broker (broker.emqx.io) ကို မရောက်နိုင်ပါ။ ဖုန်း/ကွန်ပျူတာ အင်တာနက် စစ်ပါ။"
+    debugMessage =
+      "အက်ပ်က MQTT broker (broker.emqx.io) ကို မရောက်နိုင်ပါ။ ဖုန်း/ကွန်ပျူတာ အင်တာနက် စစ်ပါ။ (AP mode သုံးနေပါက WiFi tab မှာ ဒေတာ မပေါ်နိုင်ပါ)"
+  } else if (status.mqtt === "connecting") {
+    // Still connecting to broker — don't show ESP32/sensor errors yet.
+    debugTitle = ""
+    debugMessage = ""
   } else if (status.wifi === "disconnected") {
+    // App is connected to MQTT broker, but no ESP32 message received recently.
     debugTitle = "ESP32 က တုံ့ပြန်မနေပါ"
-    debugMessage = "MQTT ဆာဗာ ချိတ်ဆက်ထားသည်၊ သို့သော် ESP32 ထံမှ ဒေတာ ၃၀ စက္ကန့်အတွင်း မရောက်ပါ။ ESP32 power / WiFi / router internet စစ်ပါ။"
+    debugMessage =
+      "MQTT ဆာဗာ ချိတ်ဆက်ထားသည်၊ သို့သော် ESP32 ထံမှ ဒေတာ မရောက်သေးပါ (သို့) ၃၀ စက္ကန့်အတွင်း မရောက်ပါ။ ESP32 power / WiFi / router internet စစ်ပါ။"
   } else if (!hasValidReading) {
+    // ESP32 is responding via MQTT, but sensor values are invalid.
     debugTitle = "အာရုံခံ (DHT) အမှား"
-    debugMessage = "ESP32 က MQTT ကို တုံ့ပြန်နေပါသည်၊ သို့သော် အာရုံခံဖတ်မှု မမှန်ပါ (NaN)။ DHT ဝါယာ/ဆင်ဆာ စစ်ပါ။"
+    debugMessage =
+      "ESP32 က MQTT မှ တုံ့ပြန်နေပါသည်၊ သို့သော် အာရုံခံဖတ်မှု မမှန်ပါ (NaN)။ DHT ဝါယာ/ဆင်ဆာ စစ်ပါ။"
   }
 
   const connectingMessage =
-    status.mqtt === "connecting" && !debugMessage ? "MQTT ဆာဗာသို့ ချိတ်ဆက်နေသည်..." : ""
+    status.mqtt === "connecting" ? "MQTT ဆာဗာသို့ ချိတ်ဆက်နေသည်..." : ""
 
   return (
     <>
