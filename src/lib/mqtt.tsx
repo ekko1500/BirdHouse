@@ -278,21 +278,24 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
       const msg = payload.toString().trim()
       console.log(payload.toString())
 
-      // Update global status state on any message
-      setStatus((prev) => ({
-        ...prev,
-        lastMessage: new Date().toLocaleTimeString(),
-        wifi: "connected",
-      }))
-
-      if (esp32TimeoutRef.current) clearTimeout(esp32TimeoutRef.current)
-      esp32TimeoutRef.current = setTimeout(() => {
-        setStatus((prev) => ({ ...prev, wifi: "disconnected" }))
-        setSensors((prev) => ({
+      // Only treat sensor_data as proof the ESP32 is alive.
+      // Other topics / stray public-broker messages must not flip ESP32 status.
+      if (topic === TOPICS.SENSOR_DATA) {
+        setStatus((prev) => ({
           ...prev,
-          timestamp: "Connection lost",
+          lastMessage: new Date().toLocaleTimeString(),
+          wifi: "connected",
         }))
-      }, 30 * 1000)
+
+        if (esp32TimeoutRef.current) clearTimeout(esp32TimeoutRef.current)
+        esp32TimeoutRef.current = setTimeout(() => {
+          setStatus((prev) => ({ ...prev, wifi: "disconnected" }))
+          setSensors((prev) => ({
+            ...prev,
+            timestamp: "Connection lost",
+          }))
+        }, 30 * 1000)
+      }
 
       if (topic === TOPICS.THRESHOLDS) {
         try {
