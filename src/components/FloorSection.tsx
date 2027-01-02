@@ -83,10 +83,10 @@ export function FloorSection({ floor, title, pin, temperature, humidity, hasCont
   };
 
   return (
-    <section className="sw-card sw-card-full" style={{ display: "grid", gap: 16 }}>
-      <h2>{title} <span className="sw-pin">{pin}</span></h2>
+    <section className="sw-card sw-card-full" style={{ display: "grid", gap: 14 }}>
+      <h2 style={{ marginBottom: 2 }}>{title} <span className="sw-pin">{pin}</span></h2>
 
-      <div className="sw-card" style={{ margin: 0 }}>
+      <div className="sw-card" style={{ margin: 0, padding: 18, boxShadow: "none", background: "#fcfdff" }}>
         <h2>တိုက်ရိုက် ဒေတာ <span className="sw-pin">Live</span></h2>
         <div className="sw-row">
           <div className="sw-metric">
@@ -100,7 +100,7 @@ export function FloorSection({ floor, title, pin, temperature, humidity, hasCont
         </div>
       </div>
 
-      <div className="sw-card" style={{ margin: 0 }}>
+      <div className="sw-card" style={{ margin: 0, padding: 18, boxShadow: "none", background: "#fcfdff" }}>
         <h2>ထိန်းချုပ်မှု <span className="sw-pin">{hasControl ? "relay + contactor" : "မတပ်ဆင်ရသေး"}</span></h2>
         {hasControl ? (
           <>
@@ -112,7 +112,7 @@ export function FloorSection({ floor, title, pin, temperature, humidity, hasCont
             <div className="sw-status">
               <span>စိုထိုင်းဆ သတ်မှတ်ချက် (အောက်ထပ်)</span>
               {!editing ? (
-                <button type="button" className="sw-btn sw-btn-outline" style={{ flex: "0 0 auto", padding: "8px 14px", fontSize: 18 }} onClick={() => setEditing(true)} aria-label="Edit threshold">
+                <button type="button" className="sw-btn sw-btn-outline" style={{ flex: "0 0 auto", padding: "8px 14px", fontSize: 14 }} onClick={() => setEditing(true)} aria-label="Edit threshold">
                   ✎ {thresholds.humidity.toFixed(0)}%
                 </button>
               ) : null}
@@ -128,7 +128,6 @@ export function FloorSection({ floor, title, pin, temperature, humidity, hasCont
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     inputMode="numeric"
-                    style={{ flex: 1, textAlign: "center", fontSize: 28, fontWeight: 800, padding: 10, borderRadius: 12, border: "2px solid #d1d5db" }}
                   />
                   <button type="button" className="sw-btn sw-step" disabled={saving} onClick={() => { const v = Math.min(100, (Number(draft)||0)+1); setDraft(String(v)); }}>+</button>
                 </div>
@@ -173,7 +172,7 @@ export function FloorSection({ floor, title, pin, temperature, humidity, hasCont
         )}
       </div>
 
-      <div className="sw-card" style={{ margin: 0 }}>
+      <div className="sw-card" style={{ margin: 0, padding: 18, boxShadow: "none", background: "#fcfdff" }}>
         <h2>ဂရပ် <span className="sw-pin">{title}</span></h2>
         <div className="sw-btns">
           <button type="button" className="sw-btn sw-btn-outline" onClick={exportCSV} disabled={data.length===0}>CSV ထုတ်ယူမည်</button>
@@ -184,17 +183,17 @@ export function FloorSection({ floor, title, pin, temperature, humidity, hasCont
           <div style={{ width: "100%", height: 300 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-                <XAxis dataKey="time" tick={{ fontSize: 11 }} minTickGap={24} />
-                <YAxis yAxisId="hum" domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
-                <YAxis yAxisId="temp" orientation="right" domain={["dataMin - 2", "dataMax + 2"]} tick={{ fontSize: 11 }} unit="°C" />
+                <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="#e2e8f0" />
+                <XAxis dataKey="time" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} minTickGap={24} />
+                <YAxis yAxisId="hum" domain={[0, 100]} tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} unit="%" />
+                <YAxis yAxisId="temp" orientation="right" domain={["dataMin - 2", "dataMax + 2"]} tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} unit="°C" />
                 {hasControl && <YAxis yAxisId="relay" orientation="right" domain={[0, 1]} ticks={[0,1]} hide />}
-                <Tooltip />
-                <Legend />
-                <Line yAxisId="hum" type="monotone" dataKey="humidity" name="စိုထိုင်းဆ" stroke="#2563eb" dot={false} strokeWidth={2} connectNulls />
-                <Line yAxisId="temp" type="monotone" dataKey="temperature" name="အပူချိန်" stroke="#ea580c" dot={false} strokeWidth={2} connectNulls />
-                {hasControl && <Line yAxisId="relay" type="stepAfter" dataKey="mist" name="Relay ON/OFF" stroke="#16a34a" dot={false} strokeWidth={2} />}
-                <Brush dataKey="time" height={24} travellerWidth={8} />
+                <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0", boxShadow: "0 12px 28px -18px rgba(15,23,42,.3)", fontSize: 12 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Line yAxisId="hum" type="monotone" dataKey="humidity" name="စိုထိုင်းဆ" stroke="#3b82f6" dot={false} strokeWidth={2.5} activeDot={{ r: 4 }} connectNulls />
+                <Line yAxisId="temp" type="monotone" dataKey="temperature" name="အပူချိန်" stroke="#f97316" dot={false} strokeWidth={2.5} activeDot={{ r: 4 }} connectNulls />
+                {hasControl && <Line yAxisId="relay" type="stepAfter" dataKey="mist" name="Relay ON/OFF" stroke="#10b981" dot={false} strokeWidth={2} />}
+                <Brush dataKey="time" height={26} travellerWidth={10} stroke="#cbd5e1" fill="#f8fafc" />
               </LineChart>
             </ResponsiveContainer>
           </div>
