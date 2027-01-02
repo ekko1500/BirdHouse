@@ -1,4 +1,5 @@
 ﻿import { FloorSection } from "./FloorSection"
+import { MistLogger } from "./MistLogger"
 import { useMqtt } from "../lib/mqtt"
 
 export function Dashboard() {
@@ -55,6 +56,10 @@ export function Dashboard() {
             humidity={sensors.dht1_hum}
             hasControl={false}
           />
+        </div>
+
+        <div style={{ marginTop: 18 }}>
+          <MistLogger />
         </div>
 
         {sensorEvents.length > 0 && (
