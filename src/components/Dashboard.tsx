@@ -2,7 +2,7 @@
 import { useMqtt } from "../lib/mqtt"
 
 export function Dashboard() {
-  const { sensors, status } = useMqtt()
+  const { sensors, status, sensorEvents } = useMqtt()
 
   const readings = [sensors.dht1_temp, sensors.dht1_hum, sensors.dht2_temp, sensors.dht2_hum]
   const hasValidReading = readings.some((v) => typeof v === "number" && Number.isFinite(v) && (v as number) >= 0)
@@ -56,6 +56,22 @@ export function Dashboard() {
             hasControl={false}
           />
         </div>
+
+        {sensorEvents.length > 0 && (
+          <div className="sw-card" style={{ marginTop: 16 }}>
+            <h3>Sensor power reset log (D26)</h3>
+            <p className="sw-muted">ပျောက်ဆုံးချိန်တွင် မည်သည့် sensor ပျက်ကြောင်းနှင့် D26 power reset အချိန်များကို မှတ်ထားသည်။ ဂရပ်တွင် ကွက်လပ်ကို interpolation ဖြင့် ဖြည့်ထားသည်။</p>
+            <ul className="sw-event-list">
+              {[...sensorEvents].reverse().slice(0, 10).map((ev) => (
+                <li key={ev.id}>
+                  <strong>{ev.time}</strong> — {ev.event === "power_reset"
+                    ? `Power OFF/ON reset${ev.failed && ev.failed.length ? ` (ပျက်သည်: ${ev.failed.join(", ")})` : ""}`
+                    : "Sensors ပြန်လည်အလုပ်လုပ်သည်"}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <p className="sw-footer">Swiftlet House ထိန်းချုပ်မှုစနစ်</p>
       </div>

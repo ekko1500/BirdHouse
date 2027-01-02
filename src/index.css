@@ -176,6 +176,19 @@
   grid-column: 1 / -1;
 }
 
+.sw-muted {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 0 0 10px;
+}
+
+.sw-event-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
 .sw-card h2 {
   font-size: 22px;
   margin: 0 0 14px;

@@ -34,6 +34,14 @@ export interface LogEntry {
   severity: 'info' | 'warning' | 'alert';
 }
 
+export interface SensorEvent {
+  id: string;
+  event: 'power_reset' | 'sensor_recovered';
+  failed?: string[];
+  reset_count?: number;
+  time: string;
+}
+
 export interface MqttConfig {
   broker: string;
   port: number;

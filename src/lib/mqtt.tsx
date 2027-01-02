@@ -11,6 +11,7 @@ import type {
   SystemStatus,
   SensorData,
   LogEntry,
+  SensorEvent,
   MqttConfig,
   Thresholds,
   SystemMode,
@@ -23,6 +24,7 @@ interface MqttContextType {
   status: SystemStatus
   sensors: SensorData
   logs: LogEntry[]
+  sensorEvents: SensorEvent[]
   thresholds: Thresholds
   chartData: (SensorData & { time: string })[]
   config: MqttConfig
@@ -46,6 +48,7 @@ const TOPICS = {
   MIST: "home/humidifier/mist",
   MODE: "home/humidifier/mode",
   SENSOR_DATA: "home/humidifier/sensor_data",
+  SENSOR_EVENT: "home/humidifier/sensor_event",
   COMMAND: "home/humidifier/command",
   THRESHOLDS: "home/humidifier/thresholds",
 }
@@ -96,6 +99,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   })
 
   const [logs, setLogs] = useState<LogEntry[]>([])
+  const [sensorEvents, setSensorEvents] = useState<SensorEvent[]>([])
   const [chartData, setChartData] = useState<(SensorData & { time: string })[]>([])
 
   const publishThresholdsToEsp32 = useCallback((value: Thresholds) => {
@@ -256,6 +260,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         TOPICS.MIST,
         TOPICS.MODE,
         TOPICS.SENSOR_DATA,
+        TOPICS.SENSOR_EVENT,
         TOPICS.THRESHOLDS,
       ])
 
@@ -294,6 +299,28 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
             timestamp: "Connection lost",
           }))
         }, 30 * 1000)
+      }
+
+      if (topic === TOPICS.SENSOR_EVENT) {
+        try {
+          const data = JSON.parse(msg)
+          const ev: SensorEvent = {
+            id: `${Date.now()}-${Math.random()}`,
+            event: data.event === "power_reset" ? "power_reset" : "sensor_recovered",
+            failed: Array.isArray(data.failed) ? data.failed : undefined,
+            reset_count: data.reset_count,
+            time: new Date().toLocaleTimeString(),
+          }
+          setSensorEvents((prev) => [...prev.slice(-49), ev])
+          if (ev.event === "power_reset") {
+            addLog("sensor", `D26 sensor power reset (${(ev.failed || []).join(", ") || "unknown"})`, "warning")
+          } else {
+            addLog("sensor", "DHT sensors powered back on / recovered", "info")
+          }
+        } catch (e) {
+          console.error("Sensor event parse error", e)
+        }
+        return
       }
 
       if (topic === TOPICS.THRESHOLDS) {
@@ -498,6 +525,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         status,
         sensors,
         logs,
+        sensorEvents,
         thresholds,
         chartData,
         config,
