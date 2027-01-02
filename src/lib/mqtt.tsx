@@ -30,6 +30,7 @@ interface MqttContextType {
   updateThresholds: (thresholds: Thresholds) => void
   saveThresholds: (thresholds: Thresholds) => Promise<void>
   toggleMode: () => void
+  setMode: (mode: SystemMode) => void
   toggleMist: (state: RelayState) => void
   adjustInterval: (value: number) => void
   clearLogs: () => void
@@ -95,16 +96,14 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
   })
 
   const [logs, setLogs] = useState<LogEntry[]>([])
-  const [chartData, setChartData] = useState<(SensorData & { time: string })[]>(
-    []
-  )
+  const [chartData, setChartData] = useState<(SensorData & { time: string })[]>([])
 
   const publishThresholdsToEsp32 = useCallback((value: Thresholds) => {
     const mqttClient = clientRef.current
     if (mqttClient && mqttClient.connected) {
       mqttClient.publish(
         TOPICS.THRESHOLDS,
-        JSON.stringify({ temperature: value.temperature })
+        JSON.stringify({ humidity: value.humidity, temperature: value.temperature })
       )
     }
   }, [])
@@ -342,22 +341,15 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
               humidity: newHumidity,
               temperature: newTemperature,
               dht1_temp:
-                data.dht1_temp !== undefined
-                  ? num(data.dht1_temp)
-                  : prev.dht1_temp,
+                data.dht1_temp !== undefined ? num(data.dht1_temp) : prev.dht1_temp,
               dht1_hum:
-                data.dht1_hum !== undefined
-                  ? num(data.dht1_hum)
-                  : prev.dht1_hum,
+                data.dht1_hum !== undefined ? num(data.dht1_hum) : prev.dht1_hum,
               dht2_temp:
-                data.dht2_temp !== undefined
-                  ? num(data.dht2_temp)
-                  : prev.dht2_temp,
+                data.dht2_temp !== undefined ? num(data.dht2_temp) : prev.dht2_temp,
               dht2_hum:
-                data.dht2_hum !== undefined
-                  ? num(data.dht2_hum)
-                  : prev.dht2_hum,
+                data.dht2_hum !== undefined ? num(data.dht2_hum) : prev.dht2_hum,
               threshold: num(data.threshold) ?? prev.threshold,
+              humidity_threshold: num(data.humidity_threshold) ?? prev.humidity_threshold,
               contactor: data.contactor ?? prev.contactor,
               timestamp: new Date().toLocaleTimeString(),
             }
@@ -370,6 +362,22 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
             setStatus((prev) => ({ ...prev, mist: mistValue }))
           }
           if (data.mode) setStatus((prev) => ({ ...prev, mode: data.mode }))
+
+          // Live per-floor chart point (includes per-sensor values + relay state)
+          const now = new Date().toLocaleTimeString()
+          const point: any = {
+            time: now,
+            timestamp: now,
+            temperature: data.temperature ?? null,
+            humidity: data.humidity ?? null,
+            dht1_temp: data.dht1_temp ?? null,
+            dht1_hum: data.dht1_hum ?? null,
+            dht2_temp: data.dht2_temp ?? null,
+            dht2_hum: data.dht2_hum ?? null,
+            mist: data.mist ?? data.mist_state ?? "OFF",
+            contactor: data.contactor ?? "OFF",
+          }
+          setChartData((prev) => [...prev.slice(-299), point])
 
           return
         } catch (e) {
@@ -404,7 +412,15 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
     if (client) {
       client.publish(TOPICS.COMMAND, newMode)
     }
+    setStatus((prev) => ({ ...prev, mode: newMode }))
   }, [client, status.mode])
+
+  const setMode = useCallback((newMode: SystemMode) => {
+    if (clientRef.current) {
+      clientRef.current.publish(TOPICS.COMMAND, newMode)
+    }
+    setStatus((prev) => ({ ...prev, mode: newMode }))
+  }, [])
 
   const saveInterval = useCallback(async (value: number) => {
     const clamped = Math.min(30, Math.max(5, Math.round(value)))
@@ -489,6 +505,7 @@ export const MqttProvider = ({ children }: { children: React.ReactNode }) => {
         updateThresholds,
         saveThresholds,
         toggleMode,
+        setMode,
         toggleMist,
         clearLogs,
         clearChart,
